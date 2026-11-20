@@ -134,6 +134,7 @@ class Rest {
 			array( '/events/(?P<id>\d+)/occurrence', WP_REST_Server::CREATABLE, 'change_occurrence', $edit, $id_arg ),
 			array( '/events/(?P<id>\d+)/series-restore', WP_REST_Server::CREATABLE, 'restore_series', $edit, $id_arg ),
 			array( '/events/(?P<id>\d+)/registrations', WP_REST_Server::READABLE, 'list_registrations', $edit, $id_arg ),
+			array( '/events/(?P<id>\d+)/registrations', WP_REST_Server::CREATABLE, 'add_registration', $edit, $id_arg ),
 			array( '/registrations/(?P<id>\d+)', WP_REST_Server::EDITABLE, 'update_registration', $edit, $id_arg ),
 			array( '/events/(?P<id>\d+)/message', WP_REST_Server::CREATABLE, 'message_registrants', $edit, $id_arg ),
 			array( '/guard', WP_REST_Server::CREATABLE, 'guard_check', $edit ),
@@ -952,6 +953,10 @@ class Rest {
 		return array(
 			'title'         => $event['title'],
 			'capacity'      => (int) $event['rsvp']['capacity'],
+			'open'          => Registrations::is_open( $event ),
+			'access'        => (bool) $event['rsvp']['access'],
+			'max_places'    => Registrations::MAX_PLACES,
+			'door_list'     => Door_List::url( (int) $event['id'] ),
 			'dates'         => array_values( $dates ),
 			'registrations' => array_map( array( __CLASS__, 'registration_view' ), $rows ),
 			'messages'      => Registrations::messages_sent( $event ),
@@ -1015,6 +1020,53 @@ class Rest {
 	}
 
 	/**
+	 * Add someone by hand: a person who phoned, called in, or cannot use the
+	 * form. The organiser may add them outside the booking times, without an
+	 * email address, and past the limit when they say so.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return array<string, mixed>|WP_Error
+	 */
+	public static function add_registration( WP_REST_Request $request ) {
+		$event = Event::get( (int) $request['id'] );
+		if ( ! $event || ! current_user_can( 'edit_post', $event['id'] ) ) {
+			return new WP_Error( 'rayec_not_found', __( 'That event no longer exists.', 'rayetun-events-calendar' ), array( 'status' => 404 ) );
+		}
+
+		$name  = trim( sanitize_text_field( (string) $request->get_param( 'name' ) ) );
+		$email = trim( (string) $request->get_param( 'email' ) );
+		if ( '' === $name ) {
+			return new WP_Error( 'rayec_name', __( 'Enter their name.', 'rayetun-events-calendar' ), array( 'status' => 400 ) );
+		}
+		if ( '' !== $email && ! is_email( $email ) ) {
+			return new WP_Error( 'rayec_email', __( 'That email address does not look right. Leave it empty if they have none.', 'rayetun-events-calendar' ), array( 'status' => 400 ) );
+		}
+		$guests = $request->get_param( 'guests' );
+
+		$result = Registrations::register(
+			$event,
+			array(
+				'start'        => (string) $request->get_param( 'start' ),
+				'name'         => $name,
+				'email'        => sanitize_email( $email ),
+				'places'       => (int) $request->get_param( 'places' ),
+				'access'       => sanitize_textarea_field( (string) $request->get_param( 'access' ) ),
+				'guests'       => is_array( $guests ) ? array_map( 'sanitize_text_field', $guests ) : array(),
+				'by_organiser' => true,
+				'over'         => (bool) $request->get_param( 'over' ),
+				'notify'       => (bool) $request->get_param( 'notify' ),
+			)
+		);
+		if ( is_wp_error( $result ) ) {
+			$result->add_data( array( 'status' => 400 ) );
+			return $result;
+		}
+
+		$row = Registrations::get( (int) $result['id'] );
+		return $row ? self::registration_view( $row ) : array();
+	}
+
+	/**
 	 * A registration as the dashboard sees it.
 	 *
 	 * @param object $row Registration row.
@@ -1030,6 +1082,8 @@ class Rest {
 			'places'  => (int) $row->places,
 			'status'  => (string) $row->status,
 			'access'  => (string) $row->access_request,
+			'guests'  => Registrations::guests( $row ),
+			'by_hand' => is_array( $data ) && ! empty( $data['added_by'] ),
 			'data'    => is_array( $data ) ? $data : array(),
 			'created' => get_date_from_gmt( (string) $row->created_utc, (string) get_option( 'date_format', 'F j, Y' ) . ' ' . Plugin::time_format() ),
 		);

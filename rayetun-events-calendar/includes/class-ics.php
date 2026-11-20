@@ -159,12 +159,16 @@ class Ics {
 	/**
 	 * Location text for an event.
 	 *
-	 * @param array<string, mixed> $event Event.
+	 * A joining link kept for the people booked is left out, except in the
+	 * file sent to someone who has booked.
+	 *
+	 * @param array<string, mixed> $event  Event.
+	 * @param bool                 $booked Whether this is for someone who has booked.
 	 * @return string
 	 */
-	private static function location( array $event ): string {
+	private static function location( array $event, bool $booked = false ): string {
 		if ( 'online' === $event['format'] || 'moved_online' === $event['event_status'] ) {
-			return $event['online_url'];
+			return $booked ? (string) $event['online_url'] : Registrations::public_link( $event );
 		}
 		if ( empty( $event['venue'] ) ) {
 			return '';
@@ -401,7 +405,7 @@ class Ics {
 			$lines[] = 'DTEND:' . $end->setTimezone( $utc )->format( 'Ymd\THis\Z' );
 		}
 		$lines[]  = 'SUMMARY:' . self::escape( (string) $event['title'] );
-		$location = self::location( $event );
+		$location = self::location( $event, true );
 		if ( '' !== $location ) {
 			$lines[] = 'LOCATION:' . self::escape( $location );
 		}

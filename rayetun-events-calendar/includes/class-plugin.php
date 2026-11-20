@@ -29,6 +29,7 @@ class Plugin {
 		Event::init();
 		Occurrences::init();
 		Registrations::init();
+		Door_List::init();
 		Rest::init();
 		Frontend::init();
 		Blocks::init();

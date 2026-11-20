@@ -31,9 +31,19 @@ import {
 import { Icon } from '../icons';
 import { Loading, ErrorNote } from './ui';
 import Attendees from './attendees';
+import RegistrationTiming from './registration-timing';
 import GoodToKnow from './good-to-know';
 
-const RSVP_DEFAULTS = { enabled: false, capacity: 0, max: 1, access: true };
+const RSVP_DEFAULTS = {
+	enabled: false,
+	capacity: 0,
+	max: 1,
+	access: true,
+	opens: '',
+	close: 0,
+	guests: false,
+	link: 'booked',
+};
 
 const blank = ( defaults = {} ) => {
 	const date = defaults.date || addDays( today(), 1 );
@@ -682,6 +692,10 @@ export default function EventDrawer( { target, onClose } ) {
 				capacity: Math.max( 0, parseInt( rsvp.capacity, 10 ) || 0 ),
 				max: Math.max( 1, parseInt( rsvp.max, 10 ) || 1 ),
 				access: !! rsvp.access,
+				opens: rsvp.opens || '',
+				close: parseInt( rsvp.close, 10 ) || 0,
+				guests: !! rsvp.guests,
+				link: rsvp.link === 'everyone' ? 'everyone' : 'booked',
 			},
 		};
 		if ( ! event.id && event.description.trim() ) {
@@ -1427,6 +1441,11 @@ export default function EventDrawer( { target, onClose } ) {
 									}
 								/>
 							</div>
+							<RegistrationTiming
+								rsvp={ rsvp }
+								repeats={ !! ( event.rrule || rrule ) }
+								onChange={ setRsvp }
+							/>
 							<ToggleControl
 								__nextHasNoMarginBottom
 								label={ __(
@@ -1440,6 +1459,47 @@ export default function EventDrawer( { target, onClose } ) {
 								checked={ rsvp.access }
 								onChange={ ( access ) => setRsvp( { access } ) }
 							/>
+							{ rsvp.max > 1 && (
+								<ToggleControl
+									__nextHasNoMarginBottom
+									label={ __(
+										'Ask for the names of the others in a booking',
+										'rayetun-events-calendar'
+									) }
+									help={ __(
+										'Optional for the person booking. The names appear in Who is coming and on the door list.',
+										'rayetun-events-calendar'
+									) }
+									checked={ !! rsvp.guests }
+									onChange={ ( guests ) => setRsvp( { guests } ) }
+								/>
+							) }
+							{ event.format !== 'in_person' && (
+								<ToggleControl
+									__nextHasNoMarginBottom
+									label={ __(
+										'Show the joining link on the event page',
+										'rayetun-events-calendar'
+									) }
+									help={
+										rsvp.link === 'everyone'
+											? __(
+													'Anyone can join with the link, booked or not.',
+													'rayetun-events-calendar'
+											  )
+											: __(
+													'Off: the link goes only to the people booked, in their confirmation email and on their booking page. The event page says so.',
+													'rayetun-events-calendar'
+											  )
+									}
+									checked={ rsvp.link === 'everyone' }
+									onChange={ ( show ) =>
+										setRsvp( {
+											link: show ? 'everyone' : 'booked',
+										} )
+									}
+								/>
+							) }
 						</div>
 					) }
 					{ event.id > 0 && rsvp.enabled && (

@@ -16,8 +16,30 @@ import {
 	store,
 	getContext,
 	getConfig,
+	getElement,
 	withSyncEvent,
 } from '@wordpress/interactivity';
+
+/**
+ * Show as many guest-name fields as there are other people in the booking.
+ *
+ * Without this script every field is shown, each labelled with the person it
+ * is for, so the form still works; this only tidies away the ones not needed.
+ *
+ * @param {HTMLFormElement|null} form The booking form.
+ */
+function showGuests( form ) {
+	const box = form && form.querySelector( '.rayec-guests' );
+	if ( ! box ) {
+		return;
+	}
+	const select = form.querySelector( '[name="rayec_rsvp_places"]' );
+	const count = ( select && parseInt( select.value, 10 ) ) || 1;
+	box.hidden = count < 2;
+	box.querySelectorAll( '[data-rayec-guest]' ).forEach( ( node ) => {
+		node.hidden = parseInt( node.dataset.rayecGuest, 10 ) > count;
+	} );
+}
 
 /**
  * Whether the visitor means to open the link in this tab.
@@ -240,6 +262,24 @@ store( 'rayec', {
 			if ( form && form.requestSubmit ) {
 				form.requestSubmit();
 			}
+		},
+
+		/**
+		 * The number of places changed: show a name field for each other person.
+		 *
+		 * @param {Event} event Change.
+		 */
+		places( event ) {
+			showGuests( event.target.form );
+		},
+	},
+	callbacks: {
+		/**
+		 * On load, fold away the guest names beyond the places chosen.
+		 */
+		guests() {
+			const { ref } = getElement();
+			showGuests( ref && ref.closest( 'form' ) );
 		},
 	},
 } );

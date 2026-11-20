@@ -655,9 +655,8 @@ class Frontend {
 
 		// Places left, for the dates of events that take bookings with a
 		// limit: one query for the whole view, and none when nothing does.
-		$counted = array_filter( $rows, static fn( $row ) => ! empty( $events[ (int) $row->event_id ] ) && Registrations::is_open( $events[ (int) $row->event_id ] ) && $events[ (int) $row->event_id ]['rsvp']['capacity'] );
+		$counted = array_filter( $rows, static fn( $row ) => ! empty( $events[ (int) $row->event_id ] ) && Registrations::accepting( $events[ (int) $row->event_id ] ) && $events[ (int) $row->event_id ]['rsvp']['capacity'] );
 		$taken   = $counted ? Registrations::taken_for_rows( $counted ) : array();
-		$now     = time();
 
 		$out = array();
 		foreach ( $rows as $key => $row ) {
@@ -668,7 +667,9 @@ class Frontend {
 			list( $start, $end ) = Occurrences::times( $row );
 
 			$left = null;
-			if ( isset( $counted[ $key ] ) && $start->getTimestamp() > $now ) {
+			// Only while the date can still be booked: past its closing time,
+			// "2 places left" would only send people to a closed form.
+			if ( isset( $counted[ $key ] ) && ! Registrations::closed_for( $event, $start ) ) {
 				$left = max( 0, (int) $event['rsvp']['capacity'] - ( $taken[ (int) $row->event_id . '|' . $row->start_local ] ?? 0 ) );
 			}
 
@@ -1869,9 +1870,12 @@ class Frontend {
 				$where .= '<p class="rayec-fact__main">' . esc_html__( 'Online', 'rayetun-events-calendar' ) . '</p>';
 			}
 			$where .= '<p class="rayec-fact__note">' . self::icon( 'screen' );
-			$where .= $event['online_url']
-				? '<a href="' . esc_url( $event['online_url'] ) . '">' . esc_html__( 'Join this event online', 'rayetun-events-calendar' ) . '</a>'
-				: esc_html__( 'Joining details will be shared before the event.', 'rayetun-events-calendar' );
+			$link   = Registrations::public_link( $event );
+			$where .= '' !== $link
+				? '<a href="' . esc_url( $link ) . '">' . esc_html__( 'Join this event online', 'rayetun-events-calendar' ) . '</a>'
+				: ( Registrations::link_kept( $event )
+					? esc_html__( 'The joining link is emailed to everyone who registers.', 'rayetun-events-calendar' )
+					: esc_html__( 'Joining details will be shared before the event.', 'rayetun-events-calendar' ) );
 			$where .= '</p>';
 		}
 		if ( '' !== $where ) {
@@ -2017,9 +2021,12 @@ class Frontend {
 			$locations[] = $place;
 		}
 		if ( 'in_person' !== $format && $event['online_url'] ) {
+			// A link kept for the people booked is not given to search
+			// engines; the event page, where people register, stands in.
+			$link        = Registrations::public_link( $event );
 			$locations[] = array(
 				'@type' => 'VirtualLocation',
-				'url'   => $event['online_url'],
+				'url'   => '' !== $link ? $link : (string) $event['permalink'],
 			);
 		}
 		if ( $locations ) {

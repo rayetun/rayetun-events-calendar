@@ -2247,6 +2247,119 @@
 	margin: 0;
 }
 
+/* The names of the others in a booking. */
+.rayec-guests {
+	display: grid;
+	gap: 8px;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.rayec-guests[hidden],
+.rayec-guests [hidden] {
+	display: none;
+}
+
+.rayec-guests > legend {
+	margin-bottom: 4px;
+	padding: 0;
+}
+
+.rayec-guests__list {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+	gap: 12px 16px;
+}
+
+/* "Already booked?": ask for a link to the booking. */
+.rayec-book__manage {
+	margin-top: 18px;
+	padding-top: 14px;
+	border-top: 1px solid var(--rayec-line);
+}
+
+.rayec-book__manage > summary {
+	display: flex;
+	align-items: center;
+	min-height: 44px;
+	font-weight: 600;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+
+.rayec-book__manage > summary:focus-visible {
+	outline: 3px solid var(--rayec-accent);
+	outline-offset: 2px;
+}
+
+.rayec-book__manage[open] > summary {
+	margin-bottom: 12px;
+}
+
+.rayec-manage__form {
+	display: grid;
+	gap: 12px;
+	justify-items: start;
+}
+
+.rayec-manage__form .rayec-field {
+	width: 100%;
+	max-width: 420px;
+}
+
+/* The manage page: someone's own places. */
+.rayec-manage:focus {
+	outline: none;
+}
+
+.rayec-manage__title {
+	margin: 0 0 12px;
+	font-size: 1.25rem;
+	font-weight: 700;
+}
+
+.rayec-manage__list {
+	display: grid;
+	gap: 12px;
+	margin: 0 0 16px;
+	padding: 0;
+	list-style: none;
+}
+
+.rayec-manage__item {
+	display: grid;
+	gap: 4px;
+	padding: 14px 16px;
+	border: 1px solid var(--rayec-line);
+	border-radius: calc(var(--rayec-radius) * 0.75);
+}
+
+.rayec-manage__when {
+	margin: 0;
+	font-weight: 700;
+}
+
+.rayec-manage__facts {
+	margin: 0;
+	color: var(--rayec-muted);
+}
+
+.rayec-manage__cancel {
+	margin-top: 8px;
+}
+
+.rayec-manage__join,
+.rayec-manage__more {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0 0 8px;
+	font-weight: 600;
+}
+
 .rayec-book .rayec-notice {
 	margin: 0 0 18px;
 	background: var(--rayec-bg, transparent);

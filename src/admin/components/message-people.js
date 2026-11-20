@@ -27,7 +27,12 @@ export function peopleToWrite( data ) {
 	const all = new Set();
 	const byDate = {};
 	data.registrations.forEach( ( row ) => {
-		if ( ! upcoming.has( row.start ) || ! EXPECTING.includes( row.status ) ) {
+		// Someone added by hand may have no email address to write to.
+		if (
+			! row.email ||
+			! upcoming.has( row.start ) ||
+			! EXPECTING.includes( row.status )
+		) {
 			return;
 		}
 		const email = row.email.toLowerCase();

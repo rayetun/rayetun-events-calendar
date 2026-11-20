@@ -209,7 +209,8 @@ class Patterns {
 			case 'status':
 				return (string) Frontend::status_label( $event['event_status'] );
 			case 'online_url':
-				return (string) $event['online_url'];
+				// Empty when the link is kept for the people booked.
+				return Registrations::public_link( $event );
 			case 'ics':
 				return Ics::feed_url( (int) $event['id'] );
 			default:

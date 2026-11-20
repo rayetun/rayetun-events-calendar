@@ -6,6 +6,7 @@ import { applyFilters } from '@wordpress/hooks';
 import { api, useApp } from '../lib';
 import { ErrorNote } from './ui';
 import MessagePeople, { peopleToWrite } from './message-people';
+import AddPerson from './add-person';
 
 const statusLabel = ( status ) =>
 	( {
@@ -17,7 +18,7 @@ const statusLabel = ( status ) =>
 	}[ status ] || status );
 
 /** Columns every list has; anything an add-on adds is shown under the person. */
-const CORE = [ 'name', 'email', 'places', 'access', 'status' ];
+const CORE = [ 'name', 'email', 'places', 'guests', 'access', 'status' ];
 
 /**
  * A spreadsheet cell, quoted, and made safe to open: a value starting with
@@ -50,6 +51,7 @@ export default function Attendees( { eventId } ) {
 	const [ busy, setBusy ] = useState( 0 );
 	const [ showPast, setShowPast ] = useState( false );
 	const [ writing, setWriting ] = useState( false );
+	const [ adding, setAdding ] = useState( false );
 
 	const load = () =>
 		api
@@ -97,6 +99,11 @@ export default function Attendees( { eventId } ) {
 				key: 'places',
 				label: __( 'Places', 'rayetun-events-calendar' ),
 				value: ( row ) => row.places,
+			},
+			{
+				key: 'guests',
+				label: __( 'With', 'rayetun-events-calendar' ),
+				value: ( row ) => ( row.guests || [] ).join( ', ' ),
 			},
 			{
 				key: 'access',
@@ -197,6 +204,14 @@ export default function Attendees( { eventId } ) {
 		.filter( ( row ) => row.status !== 'cancelled' )
 		.reduce( ( sum, row ) => sum + row.places, 0 );
 	const reachable = peopleToWrite( data ).all;
+	const holding = [ 'confirmed', 'pending', 'attended' ];
+	const upcomingBooked = data.dates.some(
+		( date ) =>
+			date.upcoming &&
+			( byDate[ date.start ] || [] ).some( ( row ) =>
+				holding.includes( row.status )
+			)
+	);
 	const messages = data.messages || [];
 
 	return (
@@ -206,6 +221,35 @@ export default function Attendees( { eventId } ) {
 					{ __( 'Who is coming', 'rayetun-events-calendar' ) }
 				</h4>
 				<div className="rayec-attendees__tools">
+					{ data.open && ! adding && (
+						<Button
+							variant="secondary"
+							size="compact"
+							onClick={ () => {
+								setWriting( false );
+								setAdding( true );
+							} }
+						>
+							{ __( 'Add someone', 'rayetun-events-calendar' ) }
+						</Button>
+					) }
+					{ upcomingBooked && (
+						<Button
+							variant="secondary"
+							size="compact"
+							href={ data.door_list }
+							target="_blank"
+							rel="noopener"
+						>
+							{ __( 'Print door list', 'rayetun-events-calendar' ) }
+							<span className="screen-reader-text">
+								{ __(
+									'(opens in a new tab)',
+									'rayetun-events-calendar'
+								) }
+							</span>
+						</Button>
+					) }
 					{ reachable > 0 && ! writing && (
 						<Button
 							variant="secondary"
@@ -226,6 +270,19 @@ export default function Attendees( { eventId } ) {
 					) }
 				</div>
 			</div>
+
+			{ adding && (
+				<AddPerson
+					eventId={ eventId }
+					data={ data }
+					onDone={ ( added ) => {
+						setAdding( false );
+						if ( added ) {
+							load();
+						}
+					} }
+				/>
+			) }
 
 			{ writing && (
 				<MessagePeople
@@ -269,6 +326,37 @@ export default function Attendees( { eventId } ) {
 					>
 						<h5 className="rayec-attendees__when">
 							<span>{ date.label }</span>
+							{ date.upcoming &&
+								rows.some( ( row ) =>
+									holding.includes( row.status )
+								) && (
+									<a
+										className="rayec-attendees__door"
+										href={ `${
+											data.door_list
+										}&date=${ encodeURIComponent(
+											date.start
+										) }` }
+										target="_blank"
+										rel="noopener noreferrer"
+									>
+										{ __(
+											'Door list',
+											'rayetun-events-calendar'
+										) }
+										<span className="screen-reader-text">
+											{ ' ' }
+											{ sprintf(
+												/* translators: %s: date. */
+												__(
+													'for %s (opens in a new tab)',
+													'rayetun-events-calendar'
+												),
+												date.label
+											) }
+										</span>
+									</a>
+								) }
 							<span
 								className={ `rayec-badge${
 									full ? ' rayec-badge--warn' : ''
@@ -311,12 +399,14 @@ export default function Attendees( { eventId } ) {
 												<span className="rayec-attendee__name">
 													{ row.name }
 												</span>
-												<a
-													className="rayec-attendee__email"
-													href={ `mailto:${ row.email }` }
-												>
-													{ row.email }
-												</a>
+												{ row.email && (
+													<a
+														className="rayec-attendee__email"
+														href={ `mailto:${ row.email }` }
+													>
+														{ row.email }
+													</a>
+												) }
 											</div>
 											<div className="rayec-attendee__side">
 												<span className="rayec-attendee__places">
@@ -371,6 +461,30 @@ export default function Attendees( { eventId } ) {
 												</Button>
 											</div>
 										</div>
+										{ ( row.guests || [] ).length > 0 && (
+											<p className="rayec-attendee__note">
+												<strong>
+													{ __(
+														'With:',
+														'rayetun-events-calendar'
+													) }
+												</strong>{ ' ' }
+												{ row.guests.join( ', ' ) }
+											</p>
+										) }
+										{ row.by_hand && (
+											<p className="rayec-attendee__note rayec-attendee__note--muted">
+												{ row.email
+													? __(
+															'Added by hand.',
+															'rayetun-events-calendar'
+													  )
+													: __(
+															'Added by hand, with no email address.',
+															'rayetun-events-calendar'
+													  ) }
+											</p>
+										) }
 										{ row.access && (
 											<p className="rayec-attendee__note">
 												<strong>

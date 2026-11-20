@@ -2752,6 +2752,59 @@ p.rayec-import__note {
 	font-weight: 700;
 }
 
+/* Add someone by hand, in Who is coming. */
+.rayec-add-person {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding: 16px;
+	border: 1px solid var(--rayec-border);
+	border-radius: var(--rayec-radius-sm);
+	background: var(--rayec-canvas);
+}
+
+.rayec-add-person__title {
+	margin: 0;
+	color: var(--rayec-text);
+	font-size: 14px;
+	font-weight: 700;
+}
+
+.rayec-add-person__guests {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+	gap: 10px 14px;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.rayec-add-person__guests legend {
+	margin-bottom: 6px;
+	padding: 0;
+	color: var(--rayec-text);
+	font-size: 11px;
+	font-weight: 500;
+	text-transform: uppercase;
+}
+
+.rayec-add-person__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.rayec-attendees__door {
+	margin-left: auto;
+	color: var(--rayec-primary-strong);
+	font-weight: 600;
+}
+
+.rayec-attendee__note--muted {
+	color: var(--rayec-muted);
+}
+
 .rayec-message__intro {
 	margin: 0;
 	color: var(--rayec-muted);
