@@ -105,12 +105,15 @@ class Speaker {
 		}
 
 		$args = array(
-			'post_type'   => Post_Types::SPEAKER,
-			'post_title'  => $name,
-			'post_status' => 'publish',
+			'post_type'  => Post_Types::SPEAKER,
+			'post_title' => $name,
 		);
 		if ( $id ) {
+			// Saving never changes whether it is published.
 			$args['ID'] = $id;
+		} else {
+			// Whoever may add one (see Rest::can_publish()) adds it published.
+			$args['post_status'] = 'publish';
 		}
 		$result = $id ? wp_update_post( wp_slash( $args ), true ) : wp_insert_post( wp_slash( $args ), true );
 		if ( is_wp_error( $result ) ) {

@@ -373,7 +373,9 @@ class Event {
 		if ( ! in_array( $post_status, array( 'publish', 'draft', 'pending', 'private' ), true ) ) {
 			$post_status = 'draft';
 		}
-		if ( 'publish' === $post_status && ! current_user_can( 'publish_posts' ) && ( ! $existing || 'publish' !== $existing['post_status'] ) ) {
+		// Published and private both need the right to publish; without it,
+		// a new or changed status goes for review instead.
+		if ( in_array( $post_status, array( 'publish', 'private' ), true ) && ! current_user_can( 'publish_posts' ) && ( ! $existing || $existing['post_status'] !== $post_status ) ) {
 			$post_status = 'pending';
 		}
 

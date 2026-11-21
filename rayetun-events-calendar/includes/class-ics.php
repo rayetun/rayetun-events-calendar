@@ -379,22 +379,34 @@ class Ics {
 	}
 
 	/**
-	 * Fold a content line at 75 octets.
+	 * Fold a content line at 75 octets (RFC 5545 section 3.1).
+	 *
+	 * The first line holds 75 octets; each line after it starts with a space,
+	 * which counts, so it holds 74 more. A UTF-8 character is never cut in
+	 * half. Plain byte functions only, so it needs no PHP extension.
 	 *
 	 * @param string $line Line.
 	 * @return string
 	 */
-	private static function fold( string $line ): string {
-		if ( strlen( $line ) <= 75 ) {
-			return $line;
+	public static function fold( string $line ): string {
+		$parts  = array();
+		$room   = 75;
+		$length = strlen( $line );
+		while ( $length > $room ) {
+			$cut = $room;
+			// Step back off the middle of a character: bytes 10xxxxxx continue one.
+			while ( $cut > 0 && 0x80 === ( ord( $line[ $cut ] ) & 0xC0 ) ) {
+				--$cut;
+			}
+			if ( $cut < 1 ) {
+				break;
+			}
+			$parts[] = substr( $line, 0, $cut );
+			$line    = (string) substr( $line, $cut );
+			$length  = strlen( $line );
+			$room    = 74;
 		}
-		$out  = '';
-		$left = strlen( $line );
-		while ( $left > 75 ) {
-			$chunk = mb_strcut( $line, 0, 74, 'UTF-8' );
-			$out  .= $chunk . "\r\n ";
-			$line  = substr( $line, strlen( $chunk ) );
-		}
-		return $out . $line;
+		$parts[] = $line;
+		return implode( "\r\n ", $parts );
 	}
 }
