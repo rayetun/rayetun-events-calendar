@@ -492,7 +492,7 @@ class Event {
 		Occurrences::regenerate( $id );
 
 		/** This action is documented in includes/class-event.php */
-		do_action( 'rayec_event_saved', $id );
+		do_action( 'rayec_event_saved', $id, array() );
 	}
 
 	/**
@@ -666,9 +666,14 @@ class Event {
 		/**
 		 * Fires after an event has been saved and its occurrences rebuilt.
 		 *
-		 * @param int $id Event ID.
+		 * An add-on that put its own fields in the dashboard's save (with the
+		 * JavaScript filter `rayec.eventPayload`) reads and cleans them from
+		 * $data here. $data is empty when only the dates moved.
+		 *
+		 * @param int                  $id   Event ID.
+		 * @param array<string, mixed> $data What was sent to be saved, uncleaned.
 		 */
-		do_action( 'rayec_event_saved', $id );
+		do_action( 'rayec_event_saved', $id, $data );
 
 		return $id;
 	}

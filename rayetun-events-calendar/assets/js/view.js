@@ -279,7 +279,13 @@ store( 'rayec', {
 		 */
 		guests() {
 			const { ref } = getElement();
-			showGuests( ref && ref.closest( 'form' ) );
+			const form = ref && ref.closest( 'form' );
+			showGuests( form );
+			// An add-on's own places field (tickets, say) says when the total changes.
+			if ( form && ! form.dataset.rayecPlaces ) {
+				form.dataset.rayecPlaces = '1';
+				form.addEventListener( 'rayec-places', () => showGuests( form ) );
+			}
 		},
 	},
 } );

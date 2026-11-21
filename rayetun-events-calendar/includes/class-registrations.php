@@ -867,6 +867,25 @@ class Registrations {
 				}
 			}
 
+			/**
+			 * Filters whether a registration may go ahead, checked while no one
+			 * else can book the same date, so a limit of the add-on's own (the
+			 * tickets of one type, say) cannot be overrun by two people at once.
+			 *
+			 * Return a WP_Error to refuse it. Give the error data a "field" to
+			 * show the message beside one of the form's fields.
+			 *
+			 * @param null|WP_Error        $refused Null to let it through.
+			 * @param array<string, mixed> $event   Event.
+			 * @param array<string, mixed> $input   What was submitted.
+			 * @param int                  $places  Places it takes.
+			 * @param string               $status  "confirmed" so far, or "waitlisted".
+			 */
+			$refused = apply_filters( 'rayec_registration_reserve', null, $event, $input, $places, $status );
+			if ( is_wp_error( $refused ) ) {
+				return $refused;
+			}
+
 			if ( 'confirmed' === $status && ! $by_organiser ) {
 				/**
 				 * Filters the status a new registration starts with.
@@ -1138,6 +1157,16 @@ class Registrations {
 			/* translators: %s: names of the others in the booking. */
 			$lines[] = sprintf( __( 'With: %s', 'rayetun-events-calendar' ), wp_sprintf_l( '%l', $guests ) );
 		}
+		/**
+		 * Filters the details of a booking in its confirmation email, after
+		 * the date, place, places and names, such as to list the tickets
+		 * and what is to pay.
+		 *
+		 * @param string[]             $lines Lines so far.
+		 * @param object               $row   The registration.
+		 * @param array<string, mixed> $event Event.
+		 */
+		$lines = array_values( array_map( 'strval', (array) apply_filters( 'rayec_confirmation_details', $lines, $row, $event ) ) );
 		if ( '' !== trim( (string) $row->access_request ) ) {
 			$lines[] = '';
 			$lines[] = __( 'You told us about your access requirements:', 'rayetun-events-calendar' );
@@ -1553,6 +1582,18 @@ class Registrations {
 		$drawn  = isset( $_POST['rayec_rsvp_drawn'] ) ? sanitize_text_field( wp_unslash( $_POST['rayec_rsvp_drawn'] ) ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
+		/**
+		 * Filters what was submitted on the booking form, before it is checked.
+		 *
+		 * An add-on with fields of its own reads them here (the form's nonce
+		 * has already been checked) and may set "places" from them, such as
+		 * the number of tickets chosen.
+		 *
+		 * @param array<string, mixed> $values What was submitted.
+		 * @param array<string, mixed> $event  Event.
+		 */
+		$values = (array) apply_filters( 'rayec_registration_values', $values, $event );
+
 		// "all" books every date of a course (see Courses).
 		$course = 'all' === $values['start'];
 		$done   = add_query_arg(
@@ -1639,7 +1680,11 @@ class Registrations {
 				'rayec_rsvp_full'   => 'date',
 				'rayec_rsvp_places' => 'places',
 			);
-			$errors[ $fields[ $result->get_error_code() ] ?? 'form' ] = $result->get_error_message();
+			// An add-on's refusal may name its own field.
+			$data  = $result->get_error_data();
+			$field = is_array( $data ) && isset( $data['field'] ) ? sanitize_key( (string) $data['field'] ) : ( $fields[ $result->get_error_code() ] ?? 'form' );
+
+			$errors[ $field ] = $result->get_error_message();
 		}
 
 		self::$form = array(
@@ -2671,7 +2716,9 @@ class Registrations {
 			$html .= '<div class="rayec-notice rayec-notice--error" id="rayec-register-errors-' . $id . '" tabindex="-1" aria-labelledby="rayec-register-errors-title-' . $id . '">';
 			$html .= '<h3 class="rayec-notice__title" id="rayec-register-errors-title-' . $id . '">' . esc_html__( 'Please check the form', 'rayetun-events-calendar' ) . '</h3><ul>';
 			foreach ( $errors as $field => $message ) {
-				$html .= in_array( $field, array( 'date', 'name', 'email', 'places', 'access' ), true )
+				// Every field links to itself; an add-on's field uses the same
+				// ID pattern, rayec-rsvp-{event}-{field}.
+				$html .= 'form' !== $field
 					? '<li><a href="#' . esc_attr( self::fid( $event, $field ) ) . '">' . esc_html( $message ) . '</a></li>'
 					: '<li>' . esc_html( $message ) . '</li>';
 			}
@@ -2732,20 +2779,36 @@ class Registrations {
 
 		// Places, when one person may book more than one. It always has a
 		// value, so it is not marked optional.
-		$max = (int) $event['rsvp']['max'];
+		$max   = (int) $event['rsvp']['max'];
+		$field = '';
 		if ( $max > 1 ) {
 			$picked = max( 1, min( $max, (int) ( $values['places'] ?? 1 ) ) );
-			$html  .= '<div class="rayec-field rayec-field--short">' . self::label( $event, 'places', __( 'Number of places', 'rayetun-events-calendar' ) );
-			$html  .= self::error( $event, 'places', $errors );
-			$html  .= '<select id="' . esc_attr( self::fid( $event, 'places' ) ) . '" name="rayec_rsvp_places" data-wp-on--change="actions.places"' . self::described( $event, 'places', $errors, self::fid( $event, 'places-hint' ) ) . '>';
+			$field .= '<div class="rayec-field rayec-field--short">' . self::label( $event, 'places', __( 'Number of places', 'rayetun-events-calendar' ) );
+			$field .= self::error( $event, 'places', $errors );
+			$field .= '<select id="' . esc_attr( self::fid( $event, 'places' ) ) . '" name="rayec_rsvp_places" data-wp-on--change="actions.places"' . self::described( $event, 'places', $errors, self::fid( $event, 'places-hint' ) ) . '>';
 			for ( $i = 1; $i <= $max; $i++ ) {
-				$html .= '<option value="' . $i . '"' . selected( $picked, $i, false ) . '>' . $i . '</option>';
+				$field .= '<option value="' . $i . '"' . selected( $picked, $i, false ) . '>' . $i . '</option>';
 			}
-			$html .= '</select><p class="' . $hint . '" id="' . esc_attr( self::fid( $event, 'places-hint' ) ) . '">' . esc_html__( 'Including you.', 'rayetun-events-calendar' ) . '</p></div>';
+			$field .= '</select><p class="' . $hint . '" id="' . esc_attr( self::fid( $event, 'places-hint' ) ) . '">' . esc_html__( 'Including you.', 'rayetun-events-calendar' ) . '</p></div>';
+		}
 
-			if ( self::asks_guests( $event ) ) {
-				$html .= self::guest_fields( $event, $max, (array) ( $values['guests'] ?? array() ) );
-			}
+		/**
+		 * Filters the "Number of places" field, such as to replace it with a
+		 * choice of tickets. Empty when one person books one place.
+		 *
+		 * A replacement keeps a field named rayec_rsvp_places holding the
+		 * total, and sends a bubbling "rayec-places" event from it when the
+		 * total changes, so the guests' name fields follow.
+		 *
+		 * @param string                $field  The field's HTML.
+		 * @param array<string, mixed>  $event  Event.
+		 * @param array<string, mixed>  $values What was submitted, when the form is drawn again.
+		 * @param array<string, string> $errors Errors by field.
+		 */
+		$html .= (string) apply_filters( 'rayec_registration_places_field', $field, $event, $values, $errors );
+
+		if ( $max > 1 && self::asks_guests( $event ) ) {
+			$html .= self::guest_fields( $event, $max, (array) ( $values['guests'] ?? array() ) );
 		}
 
 		// Access requirements.

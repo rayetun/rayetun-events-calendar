@@ -28,7 +28,7 @@ define( 'RAYEC_DB_VERSION', '2' );
  * hook an add-on relies on is added, so the Pro plugin can check for what
  * it needs without depending on a release number.
  */
-define( 'RAYEC_EXTENSION_API', 3 );
+define( 'RAYEC_EXTENSION_API', 4 );
 define( 'RAYEC_FILE', __FILE__ );
 define( 'RAYEC_DIR', plugin_dir_path( __FILE__ ) );
 define( 'RAYEC_URL', plugin_dir_url( __FILE__ ) );

@@ -51,6 +51,19 @@ if ( ! defined( 'ABSPATH' ) ) {
  * - filter `rayec_import_sources`      Add an import source: 'key' => array( 'label', 'read' => callable ).
  *                                      See Rest::import_sources() for what `read` returns.
  *
+ * Booking with an add-on's own choices (extension API 4)
+ * - action `rayec_event_saved`         Now also given what was sent: ( $id, $data ). Read an add-on's
+ *                                      own `rayec.eventPayload` fields from $data and clean them.
+ * - filter `rayec_registration_places_field` The "Number of places" field: ( $html, $event, $values, $errors ).
+ *                                      Keep a field named rayec_rsvp_places with the total, and send a
+ *                                      bubbling "rayec-places" event when it changes.
+ * - filter `rayec_registration_values` What was submitted, before it is checked: ( $values, $event ).
+ * - filter `rayec_registration_reserve` Refuse a booking while the date is locked: ( null, $event,
+ *                                      $input, $places, $status ). Return WP_Error; data "field" names
+ *                                      the field to show it beside. The error list at the top of the
+ *                                      form links to the element with the ID rayec-rsvp-{event}-{field}.
+ * - filter `rayec_confirmation_details` Lines of the confirmation email's details: ( $lines, $row, $event ).
+ *
  * - filter `rayec_settings_defaults`   Defaults for an add-on's own settings keys.
  * - filter `rayec_sanitize_settings`   ( $current, $input ): copy an add-on's keys across, cleaned.
  *

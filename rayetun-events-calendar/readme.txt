@@ -275,7 +275,7 @@ Post in the [WordPress.org support forum](https://wordpress.org/support/plugin/r
 **⚙️ Hooks (a selection):**
 
 * `rayec_loaded` — add-ons boot here
-* `rayec_event_saved( $id )` — after an event is saved and its dates rebuilt
+* `rayec_event_saved( $id, $data )` — after an event is saved and its dates rebuilt, with what was sent
 * `rayec_occurrences_rebuilt( $id, $count )` and `rayec_event_deleted( $id )` — keep anything tied to an event's dates in step
 * `rayec_import_sources` and the JavaScript `rayec.importSources` — add your own place to import events from
 * `rayec_event_data( $data, $post )` — change what an event looks like everywhere
@@ -284,6 +284,8 @@ Post in the [WordPress.org support forum](https://wordpress.org/support/plugin/r
 * `rayec_register_rest( $namespace )` — add your own endpoints
 * `rayec_admin_config( $config )` and the JavaScript `rayec.screens` registry — add your own dashboard screens
 * `rayec_registration_fields`, `rayec_registration_validate` and `rayec_registration_data` — add your own questions to the booking form
+* `rayec_registration_places_field`, `rayec_registration_values` and `rayec_registration_reserve` — offer your own choice in place of "Number of places" (tickets, say), and refuse a booking safely while its date is locked
+* `rayec_confirmation_details` — add lines to the confirmation email
 * `rayec_registration_status_changed( $id, $status, $old )` — after a booking is confirmed, cancelled or marked as arrived
 * `rayec_registration_arrivals( $id, $here, $before, $places )` — when the number of a booking's places at the door changes
 * `rayec_send_reminder` and `rayec_reminder_hours` — take over or retime the day-before reminder

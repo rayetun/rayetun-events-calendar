@@ -74,7 +74,7 @@ $check  = static function ( string $what, bool $ok, string $detail = '' ) use ( 
 };
 
 echo "\nThe version of the hooks\n";
-$check( 'RAYEC_EXTENSION_API is 3', defined( 'RAYEC_EXTENSION_API' ) && 3 === RAYEC_EXTENSION_API );
+$check( 'RAYEC_EXTENSION_API is 4', defined( 'RAYEC_EXTENSION_API' ) && 4 === RAYEC_EXTENSION_API );
 
 /*
  * Dates rebuilt.
@@ -260,11 +260,100 @@ $check( 'an unknown source is refused', 400 === $missing->get_status() && 'rayec
 remove_filter( 'rayec_import_sources', $source );
 
 /*
+ * Booking with an add-on's own choices (API 4).
+ */
+echo "\nBooking with an add-on's own choices\n";
+$given = null;
+$saver = static function ( $id, $data = null ) use ( &$given ): void {
+	$given = $data;
+};
+add_action( 'rayec_event_saved', $saver, 10, 2 );
+$shop = (int) Event::save(
+	array(
+		'title'       => PREFIX . ' Shop',
+		'start'       => $start,
+		'end'         => $end,
+		'timezone'    => $tz->getName(),
+		'post_status' => 'publish',
+		'addon_field' => array( 'kept' => 'yes' ),
+		'rsvp'        => array(
+			'enabled'  => true,
+			'capacity' => 10,
+			'max'      => 4,
+		),
+	)
+);
+remove_action( 'rayec_event_saved', $saver, 10 );
+$check( 'rayec_event_saved is given what was sent', is_array( $given ) && 'yes' === ( $given['addon_field']['kept'] ?? '' ) );
+
+$first = (string) Registrations::upcoming_dates( Event::get( $shop ) )[0]['start'];
+$seen  = array();
+$guard = static function ( $refused, $event, $input, $places, $status ) use ( &$seen ) {
+	$seen = array( (int) $event['id'], (int) $places, (string) $status );
+	return 'refuse@example.com' === ( $input['email'] ?? '' )
+		? new WP_Error( 'addon_sold_out', 'Those tickets have sold out.', array( 'field' => 'tickets' ) )
+		: $refused;
+};
+add_filter( 'rayec_registration_reserve', $guard, 10, 5 );
+$book = static function ( string $email, int $places ) use ( $shop, $first ) {
+	return Registrations::register(
+		Event::get( $shop ),
+		array(
+			'start'  => $first,
+			'name'   => 'Ada Example',
+			'email'  => $email,
+			'places' => $places,
+		)
+	);
+};
+$no   = $book( 'refuse@example.com', 2 );
+$check( 'rayec_registration_reserve can refuse a booking', is_wp_error( $no ) && 'addon_sold_out' === $no->get_error_code() );
+$check( 'with the field to show it beside', is_wp_error( $no ) && 'tickets' === ( $no->get_error_data()['field'] ?? '' ) );
+$check( 'and is told the places and status', array( $shop, 2, 'confirmed' ) === $seen );
+$check( 'nothing is saved when it refuses', 0 === count( Registrations::for_event( $shop ) ) );
+$yes = $book( 'fine@example.com', 3 );
+$check( 'anything it lets through is booked', is_array( $yes ) && ! $yes['existing'] );
+$check( 'and the date is not left locked', is_array( $book( 'next@example.com', 1 ) ) );
+remove_filter( 'rayec_registration_reserve', $guard, 10 );
+
+$swap = static fn() => '<div class="addon-places"><input type="hidden" name="rayec_rsvp_places" value="1"></div>';
+add_filter( 'rayec_registration_places_field', $swap );
+$card = Registrations::render( Event::get( $shop ), null );
+remove_filter( 'rayec_registration_places_field', $swap );
+$check( 'rayec_registration_places_field replaces the places field', false !== strpos( $card, 'addon-places' ) && false === strpos( $card, '<select id="rayec-rsvp-' ) );
+$plain = Registrations::render( Event::get( $shop ), null );
+$check( 'which is there without it', false !== strpos( $plain, 'name="rayec_rsvp_places"' ) && false === strpos( $plain, 'addon-places' ) );
+
+$single = (int) Event::save(
+	array(
+		'title'       => PREFIX . ' One place each',
+		'start'       => $start,
+		'end'         => $end,
+		'timezone'    => $tz->getName(),
+		'post_status' => 'publish',
+		'rsvp'        => array(
+			'enabled'  => true,
+			'capacity' => 10,
+			'max'      => 1,
+		),
+	)
+);
+$asked  = null;
+$probe  = static function ( $html ) use ( &$asked ) {
+	$asked = $html;
+	return '<div class="addon-places">tickets</div>';
+};
+add_filter( 'rayec_registration_places_field', $probe );
+$card = Registrations::render( Event::get( $single ), null );
+remove_filter( 'rayec_registration_places_field', $probe );
+$check( 'it is asked even when one person books one place, with nothing to replace', '' === $asked && false !== strpos( $card, 'addon-places' ) );
+
+/*
  * Tidy up.
  */
 rayec_extension_hooks_check_tidy();
 echo "\nTidy up\n";
-$check( 'everything made is gone', ! get_post( $weekly ) && ! get_post( $talk ) );
+$check( 'everything made is gone', ! get_post( $weekly ) && ! get_post( $talk ) && ! get_post( $shop ) && ! get_post( $single ) );
 
 echo "\n{$passed} passed, {$failed} failed\n";
 exit( $failed ? 1 : 0 );
