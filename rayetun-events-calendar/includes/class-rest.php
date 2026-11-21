@@ -105,6 +105,18 @@ class Rest {
 	}
 
 	/**
+	 * Whether the current user may add a published post of a type: venues,
+	 * organizers and speakers are published as soon as they are added.
+	 *
+	 * @param string $type Post type.
+	 * @return bool
+	 */
+	public static function can_publish( string $type ): bool {
+		$object = get_post_type_object( $type );
+		return $object && current_user_can( $object->cap->create_posts ) && current_user_can( $object->cap->publish_posts );
+	}
+
+	/**
 	 * Register routes.
 	 *
 	 * @return void
@@ -495,6 +507,9 @@ class Rest {
 		if ( $id && ! current_user_can( 'edit_post', $id ) ) {
 			return new WP_Error( 'rayec_forbidden', __( 'You cannot edit this organizer.', 'rayetun-events-calendar' ), array( 'status' => 403 ) );
 		}
+		if ( ! $id && ! self::can_publish( Post_Types::ORGANIZER ) ) {
+			return new WP_Error( 'rayec_forbidden', __( 'Only people who can publish can add organizers. Ask an editor to add it, or choose one that is already on the site.', 'rayetun-events-calendar' ), array( 'status' => 403 ) );
+		}
 		$params = $request->get_json_params();
 		$result = Organizer::save( is_array( $params ) ? $params : array(), $id );
 		return is_wp_error( $result ) ? $result : Organizer::get( $result );
@@ -534,6 +549,9 @@ class Rest {
 		$id = (int) $request['id'];
 		if ( $id && ! current_user_can( 'edit_post', $id ) ) {
 			return new WP_Error( 'rayec_forbidden', __( 'You cannot edit this speaker.', 'rayetun-events-calendar' ), array( 'status' => 403 ) );
+		}
+		if ( ! $id && ! self::can_publish( Post_Types::SPEAKER ) ) {
+			return new WP_Error( 'rayec_forbidden', __( 'Only people who can publish can add speakers. Ask an editor to add it, or choose one that is already on the site.', 'rayetun-events-calendar' ), array( 'status' => 403 ) );
 		}
 		$params = $request->get_json_params();
 		$result = Speaker::save( is_array( $params ) ? $params : array(), $id );
@@ -1526,6 +1544,9 @@ class Rest {
 		$id = (int) $request['id'];
 		if ( $id && ! current_user_can( 'edit_post', $id ) ) {
 			return new WP_Error( 'rayec_forbidden', __( 'You cannot edit this venue.', 'rayetun-events-calendar' ), array( 'status' => 403 ) );
+		}
+		if ( ! $id && ! self::can_publish( Post_Types::VENUE ) ) {
+			return new WP_Error( 'rayec_forbidden', __( 'Only people who can publish can add venues. Ask an editor to add it, or choose one that is already on the site.', 'rayetun-events-calendar' ), array( 'status' => 403 ) );
 		}
 		$params = $request->get_json_params();
 		$result = Venue::save( is_array( $params ) ? $params : array(), $id );

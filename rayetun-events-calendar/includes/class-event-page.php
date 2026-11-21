@@ -510,9 +510,21 @@ class Event_Page {
 		$words = array_values( array_filter( (array) $words, static fn( $word ) => (bool) preg_match( '/^\p{L}/u', $word ) ) );
 		$out   = '';
 		foreach ( array_slice( $words, 0, 2 ) as $word ) {
-			$out .= mb_strtoupper( mb_substr( $word, 0, 1 ) );
+			$out .= self::upper( mb_substr( $word, 0, 1 ) );
 		}
-		return '' !== $out ? $out : mb_strtoupper( mb_substr( trim( $name ), 0, 1 ) );
+		return '' !== $out ? $out : self::upper( mb_substr( trim( $name ), 0, 1 ) );
+	}
+
+	/**
+	 * A letter in capitals. mbstring is not on every server, and WordPress
+	 * supplies mb_substr() but not mb_strtoupper(); without it, letters
+	 * outside A to Z are left as they are.
+	 *
+	 * @param string $text Text.
+	 * @return string
+	 */
+	private static function upper( string $text ): string {
+		return function_exists( 'mb_strtoupper' ) ? mb_strtoupper( $text, 'UTF-8' ) : strtoupper( $text );
 	}
 
 	/**

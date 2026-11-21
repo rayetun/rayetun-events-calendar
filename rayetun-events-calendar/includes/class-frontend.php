@@ -297,6 +297,27 @@ class Frontend {
 	}
 
 	/**
+	 * The address parameters the calendar's search form carries over: those
+	 * WordPress registers as public and that are in this request, never the
+	 * calendar's own (rayec_), which the form sets itself.
+	 *
+	 * @return string[]
+	 */
+	private static function kept_query_vars(): array {
+		global $wp;
+		$public = isset( $wp ) && is_array( $wp->public_query_vars ) ? $wp->public_query_vars : array();
+		$kept   = array();
+		foreach ( $public as $name ) {
+			$name = (string) $name;
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only checks whether a registered name is present; its value is read by self::param().
+			if ( preg_match( '/^[a-z0-9_-]{1,64}$/', $name ) && 0 !== strpos( $name, 'rayec_' ) && isset( $_GET[ $name ] ) ) {
+				$kept[] = $name;
+			}
+		}
+		return $kept;
+	}
+
+	/**
 	 * Inline icon. Decorative: always paired with text.
 	 *
 	 * @param string $name Icon name.
@@ -521,12 +542,14 @@ class Frontend {
 		$html  = '<div class="rayec-tools">';
 		$html .= '<form class="rayec-tools__form" role="search" method="get" data-wp-on--submit="actions.search" action="' . esc_url( (string) $action ) . '">';
 
-		// Keep any non-calendar parameters (plain permalinks use ?page_id=).
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only; values are re-emitted escaped.
-		foreach ( array_keys( $_GET ) as $key ) {
-			$key = (string) $key;
-			if ( 0 !== strpos( $key, 'rayec_' ) && '' !== self::param( $key ) ) {
-				$html .= '<input type="hidden" name="' . esc_attr( $key ) . '" value="' . esc_attr( self::param( $key ) ) . '">';
+		// Keep WordPress's own address parameters, such as ?page_id= on a site
+		// with plain permalinks, so searching stays on this page. Only names
+		// WordPress itself registers are kept; anything else in the address is
+		// dropped, and each value is read through self::param(), which cleans it.
+		foreach ( self::kept_query_vars() as $key ) {
+			$value = self::param( $key );
+			if ( '' !== $value ) {
+				$html .= '<input type="hidden" name="' . esc_attr( $key ) . '" value="' . esc_attr( $value ) . '">';
 			}
 		}
 		$html .= '<input type="hidden" name="rayec_view" value="' . esc_attr( $view ) . '">';

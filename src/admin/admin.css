@@ -1546,28 +1546,28 @@ html:has(body.rayec-app-screen) {
 /* Native dropdown lists do not inherit the control's background, so set both. */
 .rayec-admin select option,
 .rayec-admin select optgroup,
-.components-modal__frame select option,
-.components-modal__frame select optgroup {
+.rayec-app-screen .components-modal__frame select option,
+.rayec-app-screen .components-modal__frame select optgroup {
 	background-color: var(--rayec-surface);
 	color: var(--rayec-text);
 }
 
 /* Headings inside modals: wp-admin sets a dark heading colour that would vanish on dark. */
-.components-modal__frame .rayec-form__section,
-.components-modal__frame h1,
-.components-modal__frame h2,
-.components-modal__frame h3,
-.components-modal__frame legend,
-.components-modal__frame label {
+.rayec-app-screen .components-modal__frame .rayec-form__section,
+.rayec-app-screen .components-modal__frame h1,
+.rayec-app-screen .components-modal__frame h2,
+.rayec-app-screen .components-modal__frame h3,
+.rayec-app-screen .components-modal__frame legend,
+.rayec-app-screen .components-modal__frame label {
 	color: var(--rayec-text);
 }
 
-.components-modal__frame {
+.rayec-app-screen .components-modal__frame {
 	background: var(--rayec-surface);
 	color: var(--rayec-text);
 }
 
-.components-modal__frame .components-modal__header {
+.rayec-app-screen .components-modal__frame .components-modal__header {
 	background: var(--rayec-surface);
 }
 
@@ -1967,7 +1967,7 @@ input.rayec-input--num {
 
 /* Destructive buttons use the theme's own danger colour so they stay readable on dark. */
 .rayec-admin .components-button.is-destructive:not(.is-primary),
-.components-modal__frame .components-button.is-destructive:not(.is-primary) {
+.rayec-app-screen .components-modal__frame .components-button.is-destructive:not(.is-primary) {
 	color: var(--rayec-danger);
 }
 

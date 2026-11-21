@@ -388,13 +388,14 @@ final class My_Bookings {
 		if ( ! is_email( $email ) && $user_id <= 0 ) {
 			return array();
 		}
-		$table  = $wpdb->prefix . Registrations::TABLE;
-		$order  = 'DESC' === $order ? 'DESC' : 'ASC';
-		$in     = implode( ', ', array_fill( 0, count( $statuses ), '%s' ) );
-		$who    = $user_id > 0 ? '( email = %s OR user_id = %d )' : 'email = %s';
-		$params = $user_id > 0 ? array( $email, $user_id ) : array( $email );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- custom table, internal name; the placeholders are built above, one per value.
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE {$who} AND status IN ({$in}) ORDER BY occurrence_start {$order}, id ASC LIMIT %d", array_merge( $params, $statuses, array( $limit ) ) ) );
+		$table = $wpdb->prefix . Registrations::TABLE;
+		$order = 'DESC' === $order ? 'DESC' : 'ASC';
+		$in    = implode( ', ', array_fill( 0, count( $statuses ), '%s' ) );
+		// One query for both: the account only counts when there is one, and
+		// the order is chosen by a value, so nothing but the placeholders is
+		// built into the SQL.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- custom table, internal name; the IN list is placeholders, one per status, and the values are passed as one array.
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE ( email = %s OR ( %d > 0 AND user_id = %d ) ) AND status IN ({$in}) ORDER BY CASE WHEN %s = 'DESC' THEN occurrence_start END DESC, occurrence_start ASC, id ASC LIMIT %d", array_merge( array( $email, $user_id, $user_id ), $statuses, array( $order, $limit ) ) ) );
 		return is_array( $rows ) ? $rows : array();
 	}
 
