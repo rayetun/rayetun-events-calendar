@@ -55,7 +55,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  * - filter `rayec_sanitize_settings`   ( $current, $input ): copy an add-on's keys across, cleaned.
  *
  * JavaScript hooks (wp.hooks)
- * - filter `rayec.screens`           Add dashboard screens: { path, label, icon, component }.
+ * - filter `rayec.screens`           Add dashboard screens: { path, label, icon, component, manage }.
+ *                                    `icon` is a name from the dashboard's set or the add-on's own
+ *                                    24×24 SVG path data, drawn as a line; `manage` limits the
+ *                                    screen to people who can change settings.
  * - filter `rayec.eventPayload`      Change the data sent when an event is saved from the drawer.
  * - filter `rayec.attendeeColumns`   Add columns to the attendee list: { key, label, value( registration ) }.
  * - filter `rayec.drawerPanels`      Sections in the event drawer: { key, title, render( { event, set } ) }.

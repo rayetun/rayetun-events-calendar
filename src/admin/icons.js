@@ -22,13 +22,15 @@ const PATHS = {
 	chevronLeft: 'M15 5l-7 7 7 7',
 	chevronRight: 'M9 5l7 7-7 7',
 	more: 'M5 12h.01M12 12h.01M19 12h.01',
-	external: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
+	external:
+		'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
 	sparkle:
 		'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z',
 	draft: 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4',
 	mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7',
 	layers: 'M12 3l9 4.5-9 4.5-9-4.5L12 3zM3 12l9 4.5 9-4.5M3 16.5L12 21l9-4.5',
-	download: 'M12 3v12M7.5 10.5L12 15l4.5-4.5M4 18v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2',
+	download:
+		'M12 3v12M7.5 10.5L12 15l4.5-4.5M4 18v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2',
 	users: 'M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM20 20v-1.5a3.5 3.5 0 0 0-2.5-3.3M15.5 4.2a3.5 3.5 0 0 1 0 6.6',
 };
 
@@ -36,7 +38,7 @@ const PATHS = {
  * Decorative line icon. Always hidden from assistive technology; pair it with text.
  *
  * @param {Object} props
- * @param {string} props.name Icon name.
+ * @param {string} props.name Icon name, or an add-on's own 24×24 SVG path data.
  * @param {number} props.size Pixel size.
  */
 export function Icon( { name, size = 18 } ) {
@@ -54,7 +56,13 @@ export function Icon( { name, size = 18 } ) {
 			aria-hidden="true"
 			focusable="false"
 		>
-			<path d={ PATHS[ name ] || '' } />
+			{ /* An add-on may pass its own 24×24 path data instead of a name. */ }
+			<path
+				d={
+					PATHS[ name ] ||
+					( /^[Mm][\d.\s-]/.test( name || '' ) ? name : '' )
+				}
+			/>
 		</svg>
 	);
 }
