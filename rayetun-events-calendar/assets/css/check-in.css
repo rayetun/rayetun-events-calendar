@@ -1,0 +1,422 @@
+/*
+ * The check-in page: made for a phone held in one hand at the door, and
+ * often outdoors or in a dim hall, so large type, large targets and strong
+ * contrast. Follows the phone's light or dark setting.
+ */
+
+.rayec-checkin {
+	--ci-bg: #f4f7f6;
+	--ci-surface: #fff;
+	--ci-text: #10231f;
+	--ci-muted: #4a5c58;
+	--ci-border: #d5dfdc;
+	--ci-primary: #0f766e;
+	--ci-primary-text: #fff;
+	--ci-here: #e7f6ee;
+	--ci-here-text: #05603a;
+	--ci-alert: #fde8e6;
+	--ci-alert-text: #8f1d14;
+	--ci-focus: #0f766e;
+
+	margin: 0;
+	background: var(--ci-bg);
+	color: var(--ci-text);
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto,
+		sans-serif;
+	font-size: 18px;
+	line-height: 1.45;
+	-webkit-text-size-adjust: 100%;
+}
+
+@media (prefers-color-scheme: dark) {
+	.rayec-checkin {
+		--ci-bg: #0b1f1d;
+		--ci-surface: #112b28;
+		--ci-text: #ecf7f5;
+		--ci-muted: #c2d6d2;
+		--ci-border: #2a504a;
+		--ci-primary: #5eead4;
+		--ci-primary-text: #062a26;
+		--ci-here: #0f3d2e;
+		--ci-here-text: #a6f4c5;
+		--ci-alert: #4a1712;
+		--ci-alert-text: #fecdca;
+		--ci-focus: #5eead4;
+	}
+}
+
+.rayec-checkin *,
+.rayec-checkin *::before,
+.rayec-checkin *::after {
+	box-sizing: border-box;
+}
+
+.rayec-checkin__head {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	padding: 16px 16px 14px;
+	border-bottom: 1px solid var(--ci-border);
+	background: var(--ci-surface);
+}
+
+.rayec-checkin__site {
+	margin: 0;
+	color: var(--ci-muted);
+	font-size: 14px;
+}
+
+.rayec-checkin h1 {
+	margin: 2px 0 4px;
+	font-size: 22px;
+	line-height: 1.25;
+}
+
+.rayec-checkin__when {
+	margin: 0;
+	color: var(--ci-muted);
+	font-size: 16px;
+}
+
+.rayec-checkin__date {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-top: 6px;
+	font-size: 16px;
+}
+
+.rayec-checkin__date select {
+	flex: 1 1 200px;
+	min-width: 0;
+}
+
+.rayec-checkin__count {
+	margin-top: 12px;
+}
+
+.rayec-checkin__count p {
+	margin: 0 0 6px;
+}
+
+.rayec-checkin__here {
+	font-size: 26px;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+
+.rayec-checkin__bar {
+	height: 8px;
+	overflow: hidden;
+	border-radius: 999px;
+	background: var(--ci-border);
+}
+
+.rayec-checkin__bar span {
+	display: block;
+	height: 100%;
+	border-radius: inherit;
+	background: var(--ci-primary);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.rayec-checkin__bar span {
+		transition: width 0.25s ease-out;
+	}
+}
+
+.rayec-checkin__main {
+	max-width: 720px;
+	margin: 0 auto;
+	padding: 16px 16px 24px;
+}
+
+.rayec-checkin__tools {
+	margin-bottom: 14px;
+}
+
+/* The search box's label; the checkbox's label sets its own layout below. */
+.rayec-checkin__tools > label:not(.rayec-checkin__waiting) {
+	display: block;
+	margin-bottom: 4px;
+	font-weight: 600;
+}
+
+.rayec-checkin__tools[hidden],
+.rayec-checkin__person[hidden],
+.rayec-checkin__notice[hidden] {
+	display: none;
+}
+
+.rayec-checkin input[type="search"],
+.rayec-checkin select,
+.rayec-checkin__date button {
+	min-height: 48px;
+	padding: 8px 12px;
+	border: 2px solid var(--ci-border);
+	border-radius: 10px;
+	background: var(--ci-surface);
+	color: var(--ci-text);
+	font: inherit;
+}
+
+.rayec-checkin input[type="search"] {
+	width: 100%;
+	font-size: 20px;
+}
+
+.rayec-checkin__found {
+	min-height: 1.45em;
+	margin: 4px 0 6px;
+	color: var(--ci-muted);
+	font-size: 15px;
+}
+
+.rayec-checkin__waiting {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 44px;
+	font-size: 17px;
+}
+
+.rayec-checkin__waiting input {
+	width: 22px;
+	height: 22px;
+	margin: 0;
+	accent-color: var(--ci-primary);
+}
+
+.rayec-checkin__list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.rayec-checkin__person {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin-bottom: 8px;
+	padding: 12px 12px 12px 16px;
+	border: 1px solid var(--ci-border);
+	border-radius: 14px;
+	background: var(--ci-surface);
+	/* Below the sticky header, which is taller on a phone where the title wraps. */
+	scroll-margin-top: 45vh;
+}
+
+.rayec-checkin__person.is-here {
+	border-color: transparent;
+	background: var(--ci-here);
+}
+
+.rayec-checkin__who {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.rayec-checkin__name {
+	font-size: 20px;
+	font-weight: 700;
+	overflow-wrap: anywhere;
+}
+
+.rayec-checkin__meta,
+.rayec-checkin__access {
+	color: var(--ci-muted);
+	font-size: 15px;
+}
+
+.rayec-checkin__access {
+	margin-top: 2px;
+}
+
+/* Arrived, said in words with a tick: not by the row's colour alone. */
+.rayec-checkin__time {
+	color: var(--ci-here-text);
+	font-size: 15px;
+	font-weight: 700;
+}
+
+.rayec-checkin__time:empty {
+	display: none;
+}
+
+.rayec-checkin__time::before {
+	content: "✓ ";
+}
+
+.rayec-checkin__person form {
+	flex: 0 0 auto;
+	margin: 0;
+}
+
+.rayec-checkin__act {
+	display: flex;
+	flex: 0 0 auto;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+}
+
+.rayec-checkin__act:empty {
+	display: none;
+}
+
+/* A booking for more than one: its buttons take a row of their own, the
+   one press for everyone beside a step either way. */
+.rayec-checkin__person.is-many {
+	flex-wrap: wrap;
+}
+
+.is-many .rayec-checkin__act {
+	flex: 1 1 100%;
+}
+
+.is-many .rayec-checkin__act > form {
+	flex: 1 1 auto;
+}
+
+.is-many .rayec-checkin__act > form .rayec-checkin__button {
+	width: 100%;
+}
+
+/* Some of the booking here: marked at the edge, and said in words. */
+.rayec-checkin__person.is-part {
+	box-shadow: inset 6px 0 0 var(--ci-here-text);
+}
+
+.rayec-checkin__step {
+	display: flex;
+	flex: 0 0 auto;
+	gap: 6px;
+	align-items: center;
+}
+
+.rayec-checkin__stepper {
+	width: 52px;
+	height: 52px;
+	padding: 0;
+	border: 2px solid var(--ci-border);
+	border-radius: 12px;
+	background: var(--ci-surface);
+	color: var(--ci-text);
+	font: inherit;
+	font-size: 26px;
+	font-weight: 600;
+	line-height: 1;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+.rayec-checkin__stepper:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+.rayec-checkin__tally {
+	min-width: 6.5em;
+	font-size: 16px;
+	font-weight: 700;
+	text-align: center;
+	font-variant-numeric: tabular-nums;
+}
+
+.rayec-checkin__button {
+	min-width: 112px;
+	min-height: 52px;
+	padding: 10px 18px;
+	border: 2px solid var(--ci-primary);
+	border-radius: 12px;
+	background: var(--ci-primary);
+	color: var(--ci-primary-text);
+	font: inherit;
+	font-weight: 700;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+.is-here .rayec-checkin__button {
+	background: transparent;
+	color: var(--ci-text);
+	font-weight: 600;
+}
+
+[aria-busy="true"] .rayec-checkin__button {
+	opacity: 0.6;
+	cursor: progress;
+}
+
+.rayec-checkin button:focus-visible,
+.rayec-checkin input:focus-visible,
+.rayec-checkin select:focus-visible,
+.rayec-checkin a:focus-visible {
+	outline: 3px solid var(--ci-focus);
+	outline-offset: 2px;
+}
+
+.rayec-checkin__notice {
+	margin: 0 0 14px;
+	padding: 12px 14px;
+	border-radius: 10px;
+	background: var(--ci-surface);
+	border: 1px solid var(--ci-border);
+}
+
+.rayec-checkin__notice[role="alert"] {
+	border-color: transparent;
+	background: var(--ci-alert);
+	color: var(--ci-alert-text);
+}
+
+.rayec-checkin__foot {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 20px;
+	max-width: 720px;
+	margin: 0 auto;
+	padding: 0 16px 32px;
+	font-size: 16px;
+}
+
+.rayec-checkin a {
+	color: var(--ci-text);
+}
+
+.rayec-checkin__sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+@media (forced-colors: active) {
+	.rayec-checkin__person.is-here {
+		border: 2px solid Highlight;
+	}
+
+	.rayec-checkin__person.is-part {
+		border: 2px dashed Highlight;
+	}
+
+	.rayec-checkin__stepper:disabled {
+		color: GrayText;
+	}
+
+	.rayec-checkin__bar span {
+		background: Highlight;
+	}
+}
+
+@media (min-width: 640px) {
+	.rayec-checkin__head {
+		padding: 20px max(24px, calc((100% - 688px) / 2)) 16px;
+	}
+}

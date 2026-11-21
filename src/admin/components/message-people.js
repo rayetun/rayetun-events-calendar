@@ -158,12 +158,12 @@ export default function MessagePeople( { eventId, data, onDone } ) {
 			role="group"
 			aria-labelledby={ `rayec-message-title-${ eventId }` }
 		>
-			<h5
+			<h3
 				className="rayec-message__title"
 				id={ `rayec-message-title-${ eventId }` }
 			>
 				{ __( 'Email the people booked', 'rayetun-events-calendar' ) }
-			</h5>
+			</h3>
 			<p className="rayec-message__intro">
 				{ __(
 					'For news about this event, such as a new room, parking or what to bring. Each person gets their own copy, starting with their name and ending with the dates they booked, the event page and how to cancel.',

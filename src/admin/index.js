@@ -102,10 +102,11 @@ const CORE_SCREENS = [
 let SCREENS = CORE_SCREENS;
 
 const currentPath = () => {
-	// "#/events/123" opens the events screen with that event in the drawer.
+	// "#/events/123" opens the events screen with that event in the drawer,
+	// and "#/events/123/bookings" opens it on one of the drawer's tabs.
 	const hash = window.location.hash
 		.replace( /^#/, '' )
-		.replace( /^(\/events)\/\d+$/, '$1' );
+		.replace( /^(\/events)\/\d+(?:\/[a-z-]+)?$/, '$1' );
 	return SCREENS.some( ( screen ) => screen.path === hash ) ? hash : '/';
 };
 
@@ -123,8 +124,14 @@ function App() {
 	} );
 	const [ notices, setNotices ] = useState( [] );
 	const [ editing, setEditing ] = useState( () => {
-		const linked = window.location.hash.match( /^#\/events\/(\d+)$/ );
-		return linked ? parseInt( linked[ 1 ], 10 ) : null;
+		const linked = window.location.hash.match(
+			/^#\/events\/(\d+)(?:\/([a-z-]+))?$/
+		);
+		if ( ! linked ) {
+			return null;
+		}
+		const id = parseInt( linked[ 1 ], 10 );
+		return linked[ 2 ] ? { id, tab: linked[ 2 ] } : id;
 	} );
 	// The guide opens itself the first time; the header button brings it back.
 	const [ guide, setGuide ] = useState( false );
@@ -278,7 +285,10 @@ function App() {
 							rel="noreferrer"
 						>
 							<Icon name="help" />
-							{ __( 'Help and support', 'rayetun-events-calendar' ) }
+							{ __(
+								'Help and support',
+								'rayetun-events-calendar'
+							) }
 							<span className="screen-reader-text">
 								{ __(
 									'(opens in a new tab)',
@@ -323,7 +333,9 @@ function App() {
 							<Icon name="search" />
 							{ __( 'Find', 'rayetun-events-calendar' ) }
 							<kbd className="rayec-top__kbd" aria-hidden="true">
-								{ /Mac|iPhone|iPad/.test( window.navigator.platform || '' )
+								{ /Mac|iPhone|iPad/.test(
+									window.navigator.platform || ''
+								)
 									? '⌘K'
 									: 'Ctrl K' }
 							</kbd>

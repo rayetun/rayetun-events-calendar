@@ -322,6 +322,9 @@ class Frontend {
 			'car'      => 'M3.5 17v-4.5l2-5.5a2 2 0 0 1 1.9-1.4h9.2a2 2 0 0 1 1.9 1.4l2 5.5V17zM3.5 12.5h17M6.5 17v2.5M17.5 17v2.5M7.5 14.75h.01M16.5 14.75h.01',
 			'tag'      => 'M3 12.2V4.5A1.5 1.5 0 0 1 4.5 3h7.7l8.8 8.8-9.2 9.2zM7.5 7.5h.01',
 			'arrow'    => 'M5 12h14M13 6l6 6-6 6',
+			'globe'    => 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.7 3.75 5.7 3.75 9S14.5 18.3 12 21M12 3C9.5 5.7 8.25 8.7 8.25 12S9.5 18.3 12 21',
+			'mail'     => 'M4 5.5h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1zM3.5 6.5l8.5 6.5 8.5-6.5',
+			'phone'    => 'M5 3.5h3.5l1.5 4.5-2.25 1.5a11 11 0 0 0 5.25 5.25l1.5-2.25 4.5 1.5v3.5a2 2 0 0 1-2 2A15 15 0 0 1 3 5.5a2 2 0 0 1 2-2z',
 		);
 		return '<svg class="rayec-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' . esc_attr( $paths[ $name ] ?? '' ) . '"/></svg>';
 	}
@@ -476,15 +479,15 @@ class Frontend {
 	/**
 	 * How to follow this calendar in whatever program the visitor already uses.
 	 *
-	 * The feed keeps the category and venue in use, so "the yoga classes at the
-	 * Riverside Studio" is something a visitor can subscribe to.
+	 * The feed keeps the category, venue and organizer in use, so "the yoga
+	 * classes at the Riverside Studio" is something a visitor can subscribe to.
 	 *
 	 * @param array<string, mixed> $filters Filters in use.
 	 * @return string
 	 */
 	private static function subscribe( array $filters ): string {
 		$links  = Ics::subscribe_links( $filters );
-		$narrow = ! empty( $filters['category'] ) || ! empty( $filters['venue'] );
+		$narrow = ! empty( $filters['category'] ) || ! empty( $filters['venue'] ) || ! empty( $filters['organizer'] );
 
 		$html  = '<details class="rayec-cal__foot rayec-sub">';
 		$html .= '<summary>' . esc_html__( 'Subscribe to this calendar', 'rayetun-events-calendar' ) . '</summary>';
@@ -1774,6 +1777,7 @@ class Frontend {
 			}
 			$after .= '</ul></section>';
 		}
+		$after .= Event_Page::organizer_card( $event );
 		$after .= Event_Page::more_like_this( $event );
 		$after .= '</div>';
 
@@ -1888,18 +1892,20 @@ class Frontend {
 		if ( ! empty( $event['organizer'] ) ) {
 			$organizer = $event['organizer'];
 			$who       = '<p class="rayec-fact__main">' . esc_html( $organizer['name'] ) . '</p>';
-			$contacts  = array();
-			if ( $organizer['website'] ) {
-				$contacts[] = '<a href="' . esc_url( $organizer['website'] ) . '">' . esc_html__( 'Website', 'rayetun-events-calendar' ) . '<span class="rayec-sr"> ' . esc_html( $organizer['name'] ) . '</span></a>';
-			}
-			if ( $organizer['email'] ) {
-				$contacts[] = '<a href="' . esc_url( 'mailto:' . $organizer['email'] ) . '">' . esc_html( $organizer['email'] ) . '</a>';
-			}
-			if ( $organizer['phone'] ) {
-				$contacts[] = '<a href="' . esc_url( 'tel:' . preg_replace( '/[^0-9+]/', '', $organizer['phone'] ) ) . '">' . esc_html( $organizer['phone'] ) . '</a>';
-			}
-			if ( $contacts ) {
-				$who .= '<p class="rayec-fact__note">' . implode( ' &middot; ', $contacts ) . '</p>';
+			if ( Event_Page::shows_organizer_card( $event ) ) {
+				// The card at the foot of the page has their details, so say so once.
+				$who .= '<p class="rayec-fact__note"><a class="rayec-fact__jump" href="#rayec-host">' . self::icon( 'arrow' ) . '<span>' . esc_html__( 'Contact and more about them', 'rayetun-events-calendar' ) . '</span></a></p>';
+			} else {
+				if ( $organizer['website'] ) {
+					$label = (string) preg_replace( '#^(https?://)?(www\.)?#i', '', untrailingslashit( (string) $organizer['website'] ) );
+					$who  .= '<p class="rayec-fact__note">' . self::icon( 'globe' ) . '<a href="' . esc_url( $organizer['website'] ) . '"><span class="rayec-sr">' . esc_html__( 'Website', 'rayetun-events-calendar' ) . ': </span>' . esc_html( $label ) . '</a></p>';
+				}
+				if ( $organizer['email'] ) {
+					$who .= '<p class="rayec-fact__note">' . self::icon( 'mail' ) . '<a href="' . esc_url( 'mailto:' . $organizer['email'] ) . '"><span class="rayec-sr">' . esc_html__( 'Email', 'rayetun-events-calendar' ) . ': </span>' . esc_html( $organizer['email'] ) . '</a></p>';
+				}
+				if ( $organizer['phone'] ) {
+					$who .= '<p class="rayec-fact__note">' . self::icon( 'phone' ) . '<a class="rayec-fact__phone" href="' . esc_url( 'tel:' . preg_replace( '/[^0-9+]/', '', $organizer['phone'] ) ) . '"><span class="rayec-sr">' . esc_html__( 'Phone', 'rayetun-events-calendar' ) . ': </span>' . esc_html( $organizer['phone'] ) . '</a></p>';
+				}
 			}
 			$rows[] = array( __( 'Organised by', 'rayetun-events-calendar' ), $who );
 		}

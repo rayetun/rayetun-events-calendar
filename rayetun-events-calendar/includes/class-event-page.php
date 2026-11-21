@@ -392,6 +392,130 @@ class Event_Page {
 	}
 
 	/**
+	 * Whether the event page ends with a card about the organiser.
+	 *
+	 * @param array<string, mixed> $event Event.
+	 * @return bool
+	 */
+	public static function shows_organizer_card( array $event ): bool {
+		if ( empty( $event['organizer'] ) ) {
+			return false;
+		}
+		/**
+		 * Filters whether an event page shows the card about its organiser.
+		 *
+		 * @param bool                 $show  Whether to show it. Default true.
+		 * @param array<string, mixed> $event Event.
+		 */
+		return (bool) apply_filters( 'rayec_show_organizer_card', true, $event );
+	}
+
+	/**
+	 * A card about who runs the event: their logo or initials, name, how many
+	 * events they have coming up, a few words about them, how to reach them,
+	 * a link to all their events and a calendar feed of them alone.
+	 *
+	 * @param array<string, mixed> $event Event.
+	 * @return string
+	 */
+	public static function organizer_card( array $event ): string {
+		if ( ! self::shows_organizer_card( $event ) ) {
+			return '';
+		}
+		$host  = $event['organizer'];
+		$id    = (int) $host['id'];
+		$name  = (string) $host['name'];
+		$count = Organizer::upcoming_count( $id );
+
+		$html  = '<section class="rayec-section rayec-host" id="rayec-host">';
+		$html .= '<h2 class="rayec-section__title">' . esc_html__( 'About the organiser', 'rayetun-events-calendar' ) . '</h2>';
+		$html .= '<div class="rayec-host__card"><div class="rayec-host__head">';
+		if ( '' !== (string) ( $host['logo'] ?? '' ) ) {
+			// The name is right beside it, so the picture itself is decorative.
+			$html .= '<img class="rayec-host__logo" src="' . esc_url( $host['logo'] ) . '" alt="" width="64" height="64" loading="lazy" decoding="async">';
+		} else {
+			$html .= '<span class="rayec-host__logo rayec-host__initials" aria-hidden="true">' . esc_html( self::initials( $name ) ) . '</span>';
+		}
+		$html .= '<div class="rayec-host__who"><h3 class="rayec-host__name">' . esc_html( $name ) . '</h3>';
+		if ( $count > 0 ) {
+			/* translators: %s: number of events. */
+			$html .= '<p class="rayec-host__count">' . esc_html( sprintf( _n( '%s event coming up', '%s events coming up', $count, 'rayetun-events-calendar' ), number_format_i18n( $count ) ) ) . '</p>';
+		}
+		$html .= '</div></div>';
+
+		if ( '' !== (string) ( $host['about'] ?? '' ) ) {
+			$html .= '<p class="rayec-host__about">' . nl2br( esc_html( $host['about'] ) ) . '</p>';
+		}
+
+		$contacts = array();
+		if ( '' !== $host['website'] ) {
+			$label      = (string) preg_replace( '#^(https?://)?(www\.)?#i', '', untrailingslashit( (string) $host['website'] ) );
+			$contacts[] = array( $host['website'], 'globe', __( 'Website', 'rayetun-events-calendar' ), $label );
+		}
+		if ( '' !== $host['email'] ) {
+			$contacts[] = array( 'mailto:' . $host['email'], 'mail', __( 'Email', 'rayetun-events-calendar' ), (string) $host['email'] );
+		}
+		if ( '' !== $host['phone'] ) {
+			$contacts[] = array( 'tel:' . preg_replace( '/[^0-9+]/', '', (string) $host['phone'] ), 'phone', __( 'Phone', 'rayetun-events-calendar' ), (string) $host['phone'] );
+		}
+		if ( $contacts ) {
+			/* translators: %s: organiser name. */
+			$html .= '<ul class="rayec-host__contact" aria-label="' . esc_attr( sprintf( __( 'Contact %s', 'rayetun-events-calendar' ), $name ) ) . '">';
+			foreach ( $contacts as $contact ) {
+				$html .= '<li><a href="' . esc_url( $contact[0], array( 'http', 'https', 'mailto', 'tel' ) ) . '">' . Frontend::icon( $contact[1] ) . '<span class="rayec-sr">' . esc_html( $contact[2] ) . ': </span><span class="rayec-host__value">' . esc_html( $contact[3] ) . '</span></a></li>';
+			}
+			$html .= '</ul>';
+		}
+
+		$html .= '<div class="rayec-host__foot">';
+		if ( $count > 1 ) {
+			$all   = add_query_arg( 'rayec_org', $id, self::calendar_url() );
+			$html .= '<a class="' . esc_attr( Registrations::secondary_class( 'rayec-host__all' ) ) . '" href="' . esc_url( $all ) . '">';
+			/* translators: %s: number of events. */
+			$html .= esc_html( sprintf( __( 'See all %s events', 'rayetun-events-calendar' ), number_format_i18n( $count ) ) );
+			/* translators: %s: organiser name. */
+			$html .= '<span class="rayec-sr"> ' . esc_html( sprintf( __( 'from %s', 'rayetun-events-calendar' ), $name ) ) . '</span>' . Frontend::icon( 'arrow' ) . '</a>';
+		}
+		$html .= '<details class="rayec-host__follow">';
+		/* translators: %s: organiser name. */
+		$html .= '<summary>' . Frontend::icon( 'calendar' ) . '<span>' . esc_html( sprintf( __( 'Follow %s in your calendar', 'rayetun-events-calendar' ), $name ) ) . '</span></summary>';
+		/* translators: %s: organiser name. */
+		$html .= '<p class="rayec-host__note">' . esc_html( sprintf( __( 'Every event %s announces appears in your own calendar by itself, and changes and cancellations follow. Nothing is emailed, and you can remove it there at any time.', 'rayetun-events-calendar' ), $name ) ) . '</p>';
+		$html .= '<ul class="rayec-sub__list">';
+		foreach ( Ics::subscribe_links( array( 'organizer' => $id ) ) as $key => $link ) {
+			$html .= '<li><a class="' . esc_attr( Registrations::secondary_class() ) . '" href="' . esc_url( $link['url'], array( 'http', 'https', 'webcal' ) ) . '"' . ( 'file' === $key ? '' : ' rel="noopener"' ) . '>' . esc_html( $link['label'] ) . '</a></li>';
+		}
+		$html .= '</ul></details></div>';
+
+		$html .= '</div></section>';
+
+		/**
+		 * Filters the card about the organiser at the foot of the event page.
+		 *
+		 * @param string               $html  HTML.
+		 * @param array<string, mixed> $event Event.
+		 */
+		return (string) apply_filters( 'rayec_organizer_card', $html, $event );
+	}
+
+	/**
+	 * Up to two initials for a name with no picture: "Riverside Wellbeing
+	 * Collective" is "RW", "Pat" is "P".
+	 *
+	 * @param string $name Name.
+	 * @return string
+	 */
+	public static function initials( string $name ): string {
+		$words = preg_split( '/[\s\-]+/u', trim( $name ), -1, PREG_SPLIT_NO_EMPTY );
+		$words = array_values( array_filter( (array) $words, static fn( $word ) => (bool) preg_match( '/^\p{L}/u', $word ) ) );
+		$out   = '';
+		foreach ( array_slice( $words, 0, 2 ) as $word ) {
+			$out .= mb_strtoupper( mb_substr( $word, 0, 1 ) );
+		}
+		return '' !== $out ? $out : mb_strtoupper( mb_substr( trim( $name ), 0, 1 ) );
+	}
+
+	/**
 	 * "More events like this": cards, then links to the calendar filtered by
 	 * the event's category, venue and organiser.
 	 *
@@ -524,7 +648,8 @@ class Event_Page {
 			/* translators: %s: venue name. */
 			$links[] = array( add_query_arg( 'rayec_venue', (int) $event['venue_id'], $base ), Frontend::icon( 'pin' ), sprintf( __( 'More at %s', 'rayetun-events-calendar' ), $event['venue']['name'] ) );
 		}
-		if ( ! empty( $event['organizer'] ) ) {
+		// The organiser's card already links to their events.
+		if ( ! empty( $event['organizer'] ) && ! self::shows_organizer_card( $event ) ) {
 			/* translators: %s: organiser name. */
 			$links[] = array( add_query_arg( 'rayec_org', (int) $event['organizer_id'], $base ), Frontend::icon( 'users' ), sprintf( __( 'More from %s', 'rayetun-events-calendar' ), $event['organizer']['name'] ) );
 		}

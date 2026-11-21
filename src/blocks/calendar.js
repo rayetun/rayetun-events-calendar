@@ -22,13 +22,20 @@ import { __ } from '@wordpress/i18n';
 function useCategoryOptions() {
 	const terms = useSelect(
 		( select ) =>
-			select( coreStore ).getEntityRecords( 'taxonomy', 'rayec_category', {
-				per_page: 100,
-			} ),
+			select( coreStore ).getEntityRecords(
+				'taxonomy',
+				'rayec_category',
+				{
+					per_page: 100,
+				}
+			),
 		[]
 	);
 	return [
-		{ label: __( 'All categories', 'rayetun-events-calendar' ), value: '0' },
+		{
+			label: __( 'All categories', 'rayetun-events-calendar' ),
+			value: '0',
+		},
 		...( terms || [] ).map( ( term ) => ( {
 			label: term.name,
 			value: String( term.id ),
@@ -91,7 +98,10 @@ function LookPanel( { attributes, setAttributes } ) {
 				value={ attributes.corners || '' }
 				options={ [
 					{
-						label: __( 'Soft (default)', 'rayetun-events-calendar' ),
+						label: __(
+							'Soft (default)',
+							'rayetun-events-calendar'
+						),
 						value: '',
 					},
 					{
@@ -188,12 +198,18 @@ registerBlockType( 'rayec/mini-calendar', {
 			<div { ...useBlockProps() }>
 				<InspectorControls>
 					<PanelBody
-						title={ __( 'Mini calendar', 'rayetun-events-calendar' ) }
+						title={ __(
+							'Mini calendar',
+							'rayetun-events-calendar'
+						) }
 					>
 						<SelectControl
 							__next40pxDefaultSize
 							__nextHasNoMarginBottom
-							label={ __( 'Category', 'rayetun-events-calendar' ) }
+							label={ __(
+								'Category',
+								'rayetun-events-calendar'
+							) }
 							help={ __(
 								'Mark only the days with events in this category.',
 								'rayetun-events-calendar'
@@ -201,7 +217,9 @@ registerBlockType( 'rayec/mini-calendar', {
 							value={ String( attributes.category ) }
 							options={ categories }
 							onChange={ ( value ) =>
-								setAttributes( { category: parseInt( value, 10 ) } )
+								setAttributes( {
+									category: parseInt( value, 10 ),
+								} )
 							}
 						/>
 					</PanelBody>
@@ -210,10 +228,7 @@ registerBlockType( 'rayec/mini-calendar', {
 						setAttributes={ setAttributes }
 					/>
 				</InspectorControls>
-				<Preview
-					name="rayec/mini-calendar"
-					attributes={ attributes }
-				/>
+				<Preview name="rayec/mini-calendar" attributes={ attributes } />
 			</div>
 		);
 	},
@@ -227,7 +242,10 @@ registerBlockType( 'rayec/upcoming', {
 			<div { ...useBlockProps() }>
 				<InspectorControls>
 					<PanelBody
-						title={ __( 'Upcoming events', 'rayetun-events-calendar' ) }
+						title={ __(
+							'Upcoming events',
+							'rayetun-events-calendar'
+						) }
 					>
 						<RangeControl
 							__next40pxDefaultSize
@@ -246,11 +264,16 @@ registerBlockType( 'rayec/upcoming', {
 						<SelectControl
 							__next40pxDefaultSize
 							__nextHasNoMarginBottom
-							label={ __( 'Category', 'rayetun-events-calendar' ) }
+							label={ __(
+								'Category',
+								'rayetun-events-calendar'
+							) }
 							value={ String( attributes.category ) }
 							options={ categories }
 							onChange={ ( value ) =>
-								setAttributes( { category: parseInt( value, 10 ) } )
+								setAttributes( {
+									category: parseInt( value, 10 ),
+								} )
 							}
 						/>
 						<ToggleControl
@@ -264,7 +287,9 @@ registerBlockType( 'rayec/upcoming', {
 								'rayetun-events-calendar'
 							) }
 							checked={ attributes.images }
-							onChange={ ( images ) => setAttributes( { images } ) }
+							onChange={ ( images ) =>
+								setAttributes( { images } )
+							}
 						/>
 					</PanelBody>
 					<LookPanel
@@ -284,12 +309,16 @@ registerBlockType( 'rayec/countdown', {
 		const categories = useCategoryOptions();
 		const events = useSelect(
 			( select ) =>
-				select( coreStore ).getEntityRecords( 'postType', 'rayec_event', {
-					per_page: 50,
-					status: 'publish',
-					orderby: 'title',
-					order: 'asc',
-				} ),
+				select( coreStore ).getEntityRecords(
+					'postType',
+					'rayec_event',
+					{
+						per_page: 50,
+						status: 'publish',
+						orderby: 'title',
+						order: 'asc',
+					}
+				),
 			[]
 		);
 		return (
@@ -329,7 +358,9 @@ registerBlockType( 'rayec/countdown', {
 								} ) ),
 							] }
 							onChange={ ( value ) =>
-								setAttributes( { eventId: parseInt( value, 10 ) } )
+								setAttributes( {
+									eventId: parseInt( value, 10 ),
+								} )
 							}
 						/>
 						{ ! attributes.eventId && (
@@ -366,19 +397,26 @@ registerBlockType( 'rayec/register', {
 	edit( { attributes, setAttributes } ) {
 		const events = useSelect(
 			( select ) =>
-				select( coreStore ).getEntityRecords( 'postType', 'rayec_event', {
-					per_page: 50,
-					status: 'publish',
-					orderby: 'title',
-					order: 'asc',
-				} ),
+				select( coreStore ).getEntityRecords(
+					'postType',
+					'rayec_event',
+					{
+						per_page: 50,
+						status: 'publish',
+						orderby: 'title',
+						order: 'asc',
+					}
+				),
 			[]
 		);
 		return (
 			<div { ...useBlockProps() }>
 				<InspectorControls>
 					<PanelBody
-						title={ __( 'Registration', 'rayetun-events-calendar' ) }
+						title={ __(
+							'Registration',
+							'rayetun-events-calendar'
+						) }
 					>
 						<SelectControl
 							__next40pxDefaultSize
@@ -408,13 +446,18 @@ registerBlockType( 'rayec/register', {
 								} ) ),
 							] }
 							onChange={ ( value ) =>
-								setAttributes( { eventId: parseInt( value, 10 ) } )
+								setAttributes( {
+									eventId: parseInt( value, 10 ),
+								} )
 							}
 						/>
 						<SelectControl
 							__next40pxDefaultSize
 							__nextHasNoMarginBottom
-							label={ __( 'Form style', 'rayetun-events-calendar' ) }
+							label={ __(
+								'Form style',
+								'rayetun-events-calendar'
+							) }
 							value={ attributes.layout }
 							options={ [
 								{
@@ -425,7 +468,10 @@ registerBlockType( 'rayec/register', {
 									value: '',
 								},
 								{
-									label: __( 'Card', 'rayetun-events-calendar' ),
+									label: __(
+										'Card',
+										'rayetun-events-calendar'
+									),
 									value: 'card',
 								},
 								{
@@ -443,7 +489,9 @@ registerBlockType( 'rayec/register', {
 									value: 'split',
 								},
 							] }
-							onChange={ ( value ) => setAttributes( { layout: value } ) }
+							onChange={ ( value ) =>
+								setAttributes( { layout: value } )
+							}
 						/>
 						<ToggleControl
 							__nextHasNoMarginBottom
@@ -482,6 +530,23 @@ registerBlockType( 'rayec/register', {
 					/>
 				</InspectorControls>
 				<Preview name="rayec/register" attributes={ attributes } />
+			</div>
+		);
+	},
+	save: () => null,
+} );
+
+registerBlockType( 'rayec/my-bookings', {
+	edit( { attributes, setAttributes } ) {
+		return (
+			<div { ...useBlockProps() }>
+				<InspectorControls>
+					<LookPanel
+						attributes={ attributes }
+						setAttributes={ setAttributes }
+					/>
+				</InspectorControls>
+				<Preview name="rayec/my-bookings" attributes={ attributes } />
 			</div>
 		);
 	},

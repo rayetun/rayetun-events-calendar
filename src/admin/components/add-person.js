@@ -48,7 +48,9 @@ export default function AddPerson( { eventId, data, onDone } ) {
 	const set = ( changes ) => setForm( { ...form, ...changes } );
 	const date = dates.find( ( item ) => item.start === form.start );
 	const left =
-		data.capacity && date ? Math.max( 0, data.capacity - date.taken ) : null;
+		data.capacity && date
+			? Math.max( 0, data.capacity - date.taken )
+			: null;
 	const tooMany = left !== null && form.places > left;
 	const hasEmail = form.email.trim() !== '';
 
@@ -135,9 +137,9 @@ export default function AddPerson( { eventId, data, onDone } ) {
 				}
 			} }
 		>
-			<h5 id="rayec-add-person-title" className="rayec-add-person__title">
+			<h3 id="rayec-add-person-title" className="rayec-add-person__title">
 				{ __( 'Add someone', 'rayetun-events-calendar' ) }
-			</h5>
+			</h3>
 			{ error && (
 				<Notice status="error" isDismissible={ false }>
 					{ error }
@@ -154,7 +156,10 @@ export default function AddPerson( { eventId, data, onDone } ) {
 						label: data.capacity
 							? sprintf(
 									/* translators: 1: date, 2: places taken, 3: places in all. */
-									__( '%1$s (%2$d of %3$d)', 'rayetun-events-calendar' ),
+									__(
+										'%1$s (%2$d of %3$d)',
+										'rayetun-events-calendar'
+									),
 									item.label,
 									item.taken,
 									data.capacity
@@ -178,7 +183,10 @@ export default function AddPerson( { eventId, data, onDone } ) {
 					__next40pxDefaultSize
 					__nextHasNoMarginBottom
 					type="email"
-					label={ __( 'Email (optional)', 'rayetun-events-calendar' ) }
+					label={ __(
+						'Email (optional)',
+						'rayetun-events-calendar'
+					) }
 					help={ __(
 						'Leave it empty for someone without one.',
 						'rayetun-events-calendar'
@@ -211,24 +219,30 @@ export default function AddPerson( { eventId, data, onDone } ) {
 							'rayetun-events-calendar'
 						) }
 					</legend>
-					{ Array.from( { length: form.places - 1 }, ( unused, i ) => (
-						<TextControl
-							key={ i }
-							__next40pxDefaultSize
-							__nextHasNoMarginBottom
-							label={ sprintf(
-								/* translators: %d: which person in the booking, from 2. */
-								__( 'Person %d', 'rayetun-events-calendar' ),
-								i + 2
-							) }
-							value={ form.guests[ i ] || '' }
-							onChange={ ( value ) => {
-								const guests = [ ...form.guests ];
-								guests[ i ] = value;
-								set( { guests } );
-							} }
-						/>
-					) ) }
+					{ Array.from(
+						{ length: form.places - 1 },
+						( unused, i ) => (
+							<TextControl
+								key={ i }
+								__next40pxDefaultSize
+								__nextHasNoMarginBottom
+								label={ sprintf(
+									/* translators: %d: which person in the booking, from 2. */
+									__(
+										'Person %d',
+										'rayetun-events-calendar'
+									),
+									i + 2
+								) }
+								value={ form.guests[ i ] || '' }
+								onChange={ ( value ) => {
+									const guests = [ ...form.guests ];
+									guests[ i ] = value;
+									set( { guests } );
+								} }
+							/>
+						)
+					) }
 				</fieldset>
 			) }
 			<TextareaControl

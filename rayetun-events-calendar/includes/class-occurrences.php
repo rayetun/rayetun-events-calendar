@@ -57,6 +57,7 @@ class Occurrences {
 		add_action( Installer::CRON_HOOK, array( __CLASS__, 'extend_all' ) );
 		add_action( self::BATCH_HOOK, array( __CLASS__, 'extend_all' ) );
 		add_action( 'before_delete_post', array( __CLASS__, 'delete_for_event' ) );
+		add_action( 'before_delete_post', array( __CLASS__, 'announce_deleted' ), 5 );
 
 		// Anything read earlier in this request may now be wrong. Saving goes
 		// through the models, which clear up after themselves; trashing,
@@ -95,6 +96,49 @@ class Occurrences {
 	 * @return int Number of occurrences stored.
 	 */
 	public static function regenerate( int $event_id ): int {
+		$count = self::write( $event_id );
+
+		/**
+		 * Fires after an event's dates have been worked out again: when it is
+		 * saved, imported, moved, or when the rolling window moves forward.
+		 * Add-ons keep anything tied to a date (tickets, reminders, synced
+		 * copies) in step here.
+		 *
+		 * @param int $event_id Event ID.
+		 * @param int $count    Dates now stored for it; 0 when it has none.
+		 */
+		do_action( 'rayec_occurrences_rebuilt', $event_id, $count );
+
+		return $count;
+	}
+
+	/**
+	 * Fire `rayec_event_deleted` before an event is deleted for good, while
+	 * its dates and bookings can still be read.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return void
+	 */
+	public static function announce_deleted( $post_id ): void {
+		if ( Post_Types::EVENT !== get_post_type( $post_id ) ) {
+			return;
+		}
+		/**
+		 * Fires before an event is deleted for good (not when it is moved to
+		 * the bin), while its dates and bookings are still stored.
+		 *
+		 * @param int $event_id Event ID.
+		 */
+		do_action( 'rayec_event_deleted', (int) $post_id );
+	}
+
+	/**
+	 * Replace the stored rows for one event.
+	 *
+	 * @param int $event_id Event ID.
+	 * @return int Number of occurrences stored.
+	 */
+	private static function write( int $event_id ): int {
 		global $wpdb;
 
 		self::delete_for_event( $event_id );

@@ -109,6 +109,29 @@ class Registrations {
 	private static array $form = array();
 
 	/**
+	 * While true, status changes email nobody: the caller sends one email for
+	 * all of them. See quietly().
+	 *
+	 * @var bool
+	 */
+	private static bool $quiet = false;
+
+	/**
+	 * Run something that changes several bookings, with no email per booking.
+	 *
+	 * @param callable $work What to run.
+	 * @return mixed What it returned.
+	 */
+	public static function quietly( callable $work ) {
+		self::$quiet = true;
+		try {
+			return $work();
+		} finally {
+			self::$quiet = false;
+		}
+	}
+
+	/**
 	 * Hooks.
 	 *
 	 * @return void
@@ -143,7 +166,7 @@ class Registrations {
 	/**
 	 * Registration settings for a new event.
 	 *
-	 * @return array{enabled: bool, capacity: int, max: int, access: bool, opens: string, close: int, guests: bool, link: string}
+	 * @return array{enabled: bool, capacity: int, max: int, access: bool, opens: string, close: int, guests: bool, link: string, series: string, reminder: bool}
 	 */
 	public static function defaults(): array {
 		return array(
@@ -155,6 +178,8 @@ class Registrations {
 			'close'    => 0,
 			'guests'   => false,
 			'link'     => 'booked',
+			'series'   => 'date',
+			'reminder' => true,
 		);
 	}
 
@@ -162,9 +187,10 @@ class Registrations {
 	 * Registration settings for an event.
 	 *
 	 * @param int $event_id Event ID.
-	 * @return array{enabled: bool, capacity: int, max: int, access: bool, opens: string, close: int, guests: bool, link: string}
+	 * @return array{enabled: bool, capacity: int, max: int, access: bool, opens: string, close: int, guests: bool, link: string, series: string, reminder: bool}
 	 */
 	public static function settings( int $event_id ): array {
+		$remind = get_post_meta( $event_id, '_rayec_rsvp_reminder', true );
 		$max    = (int) get_post_meta( $event_id, '_rayec_rsvp_max', true );
 		$access = get_post_meta( $event_id, '_rayec_rsvp_access', true );
 		$opens  = (string) get_post_meta( $event_id, '_rayec_rsvp_opens', true );
@@ -182,6 +208,11 @@ class Registrations {
 			// For an event that takes registrations, the joining link goes
 			// only to the people booked unless the organiser shares it.
 			'link'     => 'everyone' === get_post_meta( $event_id, '_rayec_rsvp_link', true ) ? 'everyone' : 'booked',
+			// How a series is booked: one date at a time, every date together
+			// as a course, or either. See Courses::mode() for when it applies.
+			'series'   => Courses::clean_mode( (string) get_post_meta( $event_id, '_rayec_rsvp_series', true ) ),
+			// The day-before reminder is on unless someone switched it off.
+			'reminder' => '' === $remind ? true : (bool) $remind,
 		);
 	}
 
@@ -219,6 +250,12 @@ class Registrations {
 		}
 		if ( array_key_exists( 'link', $raw ) ) {
 			update_post_meta( $event_id, '_rayec_rsvp_link', 'everyone' === $raw['link'] ? 'everyone' : 'booked' );
+		}
+		if ( array_key_exists( 'series', $raw ) ) {
+			update_post_meta( $event_id, '_rayec_rsvp_series', Courses::clean_mode( (string) $raw['series'] ) );
+		}
+		if ( array_key_exists( 'reminder', $raw ) ) {
+			update_post_meta( $event_id, '_rayec_rsvp_reminder', $raw['reminder'] ? 1 : 0 );
 		}
 	}
 
@@ -649,6 +686,10 @@ class Registrations {
 	 * @return string
 	 */
 	public static function date_url( array $event, string $start ): string {
+		if ( '' === $start ) {
+			// No one date, such as after booking every date of a course.
+			return (string) $event['permalink'];
+		}
 		$args = array();
 		if ( $event['rrule'] || $event['extra_times'] ) {
 			$args['rayec_date'] = substr( $start, 0, 10 );
@@ -713,12 +754,18 @@ class Registrations {
 	 * and past the limit when they say so ("over"). They are told plainly
 	 * when the address already has a place: they are trusted with that.
 	 *
+	 * A course booking (see Courses) books each date through here with
+	 * "quiet", so nothing is emailed per date, and one "token" for all of
+	 * them, so a single link can cancel the whole course.
+	 *
 	 * @param array<string, mixed> $event Event.
-	 * @param array<string, mixed> $input start, name, email, places, access, guests, data; and by_organiser, over, notify.
+	 * @param array<string, mixed> $input start, name, email, places, access, guests, data; and by_organiser, over, notify, quiet, token.
 	 * @return array{id: int, status: string, existing: bool, token: string}|WP_Error
 	 */
 	public static function register( array $event, array $input ) {
 		global $wpdb;
+
+		$quiet = ! empty( $input['quiet'] );
 
 		$by_organiser = ! empty( $input['by_organiser'] );
 		if ( ! self::is_open( $event ) ) {
@@ -774,7 +821,7 @@ class Registrations {
 			// at most once every few minutes so the form cannot be used to
 			// fill someone's inbox.
 			$sent_key = 'rayec_rsvp_sent_' . (int) $existing->id;
-			if ( 'confirmed' === $existing->status && ! get_transient( $sent_key ) ) {
+			if ( ! $quiet && 'confirmed' === $existing->status && ! get_transient( $sent_key ) ) {
 				set_transient( $sent_key, 1, self::RESEND_AFTER );
 				self::send_confirmation( (int) $existing->id, self::new_token( (int) $existing->id ) );
 			}
@@ -837,7 +884,8 @@ class Registrations {
 				}
 			}
 
-			$token = wp_generate_password( 32, false );
+			$given = (string) ( $input['token'] ?? '' );
+			$token = 32 === strlen( $given ) ? $given : wp_generate_password( 32, false );
 			$now   = gmdate( 'Y-m-d H:i:s' );
 			$extra = isset( $input['data'] ) && is_array( $input['data'] ) ? $input['data'] : array();
 			$names = self::asks_guests( $event ) || $by_organiser ? self::clean_guests( $input['guests'] ?? array(), $places ) : array();
@@ -888,12 +936,13 @@ class Registrations {
 		 */
 		do_action( 'rayec_registration_created', $id, $event, $token );
 
-		if ( $by_organiser ) {
+		// When quiet, the caller sends one email for everything it booked.
+		if ( ! $quiet && $by_organiser ) {
 			// The organiser chose whether the person hears about it.
 			if ( ! empty( $input['notify'] ) && is_email( $email ) ) {
 				self::send_confirmation( $id, $token );
 			}
-		} elseif ( 'confirmed' === $status ) {
+		} elseif ( ! $quiet && 'confirmed' === $status ) {
 			self::send_confirmation( $id, $token );
 			self::tell_organiser( $id, 'new' );
 		}
@@ -952,6 +1001,10 @@ class Registrations {
 		 */
 		do_action( 'rayec_registration_status_changed', $id, $status, $old, $by );
 
+		if ( self::$quiet ) {
+			// A course cancelled as a whole sends one email, not one a date.
+			return $row;
+		}
 		if ( 'cancelled' === $status ) {
 			self::send_cancelled( $id, 'organiser' === $by );
 			if ( 'attendee' === $by ) {
@@ -1096,6 +1149,7 @@ class Registrations {
 		$lines[] = sprintf( __( 'Event page: %s', 'rayetun-events-calendar' ), self::date_url( $event, (string) $row->occurrence_start ) );
 		/* translators: %s: web address. */
 		$lines[] = sprintf( __( 'If your plans change, you can cancel here: %s', 'rayetun-events-calendar' ), self::cancel_url( $row, $event, $token ) );
+		$lines   = array_merge( $lines, My_Bookings::email_lines() );
 		$lines[] = '';
 		$lines[] = __( 'A calendar file for this date is attached.', 'rayetun-events-calendar' );
 		$lines[] = '';
@@ -1210,7 +1264,7 @@ class Registrations {
 			: sprintf( _n( '%d place is now taken on this date.', '%d places are now taken on this date.', $held, 'rayetun-events-calendar' ), $held );
 		$lines[] = '';
 		/* translators: %s: web address. */
-		$lines[] = sprintf( __( 'Everyone registered: %s', 'rayetun-events-calendar' ), admin_url( 'admin.php?page=' . Admin::PAGE_SLUG . '#/events/' . (int) $event['id'] ) );
+		$lines[] = sprintf( __( 'Everyone registered: %s', 'rayetun-events-calendar' ), admin_url( 'admin.php?page=' . Admin::PAGE_SLUG . '#/events/' . (int) $event['id'] . '/bookings' ) );
 
 		$subject = 'new' === $what
 			/* translators: 1: event title, 2: date and time. */
@@ -1219,6 +1273,22 @@ class Registrations {
 			: sprintf( __( 'Cancelled: %1$s, %2$s', 'rayetun-events-calendar' ), $event['title'], $when );
 
 		return self::mail( $to, $subject, $lines, array( 'Reply-To: ' . $row->email ) );
+	}
+
+	/**
+	 * Send one of the plugin's plain-text emails, for the classes beside this
+	 * one (a course's emails), so every email goes through the same filter.
+	 *
+	 * @param string   $to       Recipient.
+	 * @param string   $subject  Subject.
+	 * @param string[] $lines    Body, one line each.
+	 * @param string[] $headers  Extra headers.
+	 * @param string   $ics      Calendar file contents, or empty.
+	 * @param string   $filename Calendar file name.
+	 * @return bool
+	 */
+	public static function send_mail( string $to, string $subject, array $lines, array $headers = array(), string $ics = '', string $filename = 'event.ics' ): bool {
+		return self::mail( $to, $subject, $lines, $headers, $ics, $filename );
 	}
 
 	/**
@@ -1281,7 +1351,7 @@ class Registrations {
 	 * @param array<string, mixed> $event Event.
 	 * @return string
 	 */
-	private static function where_text( array $event ): string {
+	public static function where_text( array $event ): string {
 		$online = in_array( $event['format'], array( 'online', 'hybrid' ), true ) || 'moved_online' === $event['event_status'];
 		$parts  = array();
 		if ( 'online' !== $event['format'] && 'moved_online' !== $event['event_status'] && ! empty( $event['venue'] ) ) {
@@ -1372,7 +1442,7 @@ class Registrations {
 		$host = isset( $_SERVER['HTTP_HOST'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ) : (string) wp_parse_url( home_url(), PHP_URL_HOST );
 		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '/';
 		$url  = set_url_scheme( 'http://' . $host . $uri );
-		return remove_query_arg( array( 'rayec_registered', 'rayec_cancelled', 'rayec_cancel', 'rayec_key', 'rayec_manage', 'rayec_manage_sent', 'rayec_done' ), $url );
+		return remove_query_arg( array( 'rayec_registered', 'rayec_cancelled', 'rayec_cancel', 'rayec_key', 'rayec_all', 'rayec_manage', 'rayec_manage_sent', 'rayec_mine_sent', 'rayec_done' ), $url );
 	}
 
 	/**
@@ -1434,7 +1504,25 @@ class Registrations {
 			self::$form['cancel_error'] = __( 'That took too long. Please press the button again.', 'rayetun-events-calendar' );
 			return;
 		}
-		$key    = isset( $_POST['rayec_key'] ) ? sanitize_text_field( wp_unslash( $_POST['rayec_key'] ) ) : '';
+		$key = isset( $_POST['rayec_key'] ) ? sanitize_text_field( wp_unslash( $_POST['rayec_key'] ) ) : '';
+		$row = self::get( $id );
+		if ( ! empty( $_POST['rayec_cancel_all'] ) && $row && '' !== Courses::key_of( $row ) ) {
+			$result = Courses::cancel( $row, $key );
+			if ( is_wp_error( $result ) ) {
+				self::$form['cancel_error'] = $result->get_error_message();
+				return;
+			}
+			wp_safe_redirect(
+				add_query_arg(
+					array(
+						'rayec_cancelled' => (string) $event['id'],
+						'rayec_all'       => '1',
+					),
+					(string) $event['permalink']
+				) . '#rayec-register-status-' . (int) $event['id']
+			);
+			exit;
+		}
 		$result = self::cancel_with_token( $id, $key );
 		if ( is_wp_error( $result ) ) {
 			self::$form['cancel_error'] = $result->get_error_message();
@@ -1465,7 +1553,17 @@ class Registrations {
 		$drawn  = isset( $_POST['rayec_rsvp_drawn'] ) ? sanitize_text_field( wp_unslash( $_POST['rayec_rsvp_drawn'] ) ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
-		$done = add_query_arg( 'rayec_registered', (string) $event['id'], self::return_url( $event, $values['start'] ) ) . '#rayec-register-status-' . (int) $event['id'];
+		// "all" books every date of a course (see Courses).
+		$course = 'all' === $values['start'];
+		$done   = add_query_arg(
+			array_filter(
+				array(
+					'rayec_registered' => (string) $event['id'],
+					'rayec_all'        => $course ? '1' : '',
+				)
+			),
+			self::return_url( $event, $course ? '' : $values['start'] )
+		) . '#rayec-register-status-' . (int) $event['id'];
 
 		// A field nobody can see was filled in: a robot. Thank it and save nothing.
 		if ( '' !== $trap ) {
@@ -1517,7 +1615,7 @@ class Registrations {
 			 */
 			$values['data'] = (array) apply_filters( 'rayec_registration_data', array(), $event, $values );
 
-			$result = self::register( $event, $values );
+			$result = $course ? Courses::register( $event, $values ) : self::register( $event, $values );
 			if ( ! is_wp_error( $result ) ) {
 				/**
 				 * Filters where someone goes after registering.
@@ -1593,7 +1691,10 @@ class Registrations {
 	 * What a manage link stands for, from the key in it.
 	 *
 	 * The key is random and only its hash is stored, as a transient that
-	 * ends when the link does. The address never goes in the link.
+	 * ends when the link does. The address never goes in the link. The key
+	 * stands for the address: it opens that address's places on any event
+	 * page and on the My bookings page. "event" is where it was asked from,
+	 * 0 for My bookings.
 	 *
 	 * @param string $key Key from the link.
 	 * @return array{event: int, email: string}|null
@@ -1603,7 +1704,7 @@ class Registrations {
 			return null;
 		}
 		$link = get_transient( 'rayec_manage_' . hash( 'sha256', $key ) );
-		return is_array( $link ) && ! empty( $link['event'] ) && is_email( (string) ( $link['email'] ?? '' ) ) ? array(
+		return is_array( $link ) && isset( $link['event'] ) && is_email( (string) ( $link['email'] ?? '' ) ) ? array(
 			'event' => (int) $link['event'],
 			'email' => (string) $link['email'],
 		) : null;
@@ -1617,16 +1718,38 @@ class Registrations {
 	 * @return string The page address with the key on it.
 	 */
 	public static function new_manage_link( array $event, string $email ): string {
+		$key = self::new_key( (int) $event['id'], $email );
+		return add_query_arg( 'rayec_manage', $key, (string) $event['permalink'] ) . '#rayec-register-' . (int) $event['id'];
+	}
+
+	/**
+	 * Make a new key for an address, good for 24 hours.
+	 *
+	 * @param int    $event Event it was asked from, or 0.
+	 * @param string $email Address.
+	 * @return string The key, for a link only.
+	 */
+	public static function new_key( int $event, string $email ): string {
 		$key = wp_generate_password( 32, false );
 		set_transient(
 			'rayec_manage_' . hash( 'sha256', $key ),
 			array(
-				'event' => (int) $event['id'],
+				'event' => $event,
 				'email' => strtolower( $email ),
 			),
 			self::MANAGE_FOR
 		);
-		return add_query_arg( 'rayec_manage', $key, (string) $event['permalink'] ) . '#rayec-register-' . (int) $event['id'];
+		return $key;
+	}
+
+	/**
+	 * The key that counts one connection's requests for a link this hour.
+	 *
+	 * @return string Empty when there is no address to count by.
+	 */
+	public static function link_counter(): string {
+		$counter = self::counter_key();
+		return '' === $counter ? '' : str_replace( 'rayec_rsvp_ip_', 'rayec_manage_ip_', $counter );
 	}
 
 	/**
@@ -1684,8 +1807,7 @@ class Registrations {
 			exit;
 		}
 
-		$counter = self::counter_key();
-		$counter = '' === $counter ? '' : str_replace( 'rayec_rsvp_ip_', 'rayec_manage_ip_', $counter );
+		$counter = self::link_counter();
 		if ( '' !== $counter && (int) get_transient( $counter ) >= self::MANAGE_PER_HOUR ) {
 			self::$form['manage_error'] = __( 'A lot of links have been asked for from your connection in the last hour. Please try again later, or contact the organiser.', 'rayetun-events-calendar' );
 			self::$form['manage_event'] = $event_id;
@@ -1716,7 +1838,7 @@ class Registrations {
 	 * @return bool
 	 */
 	private static function send_manage_link( array $event, string $email, array $rows ): bool {
-		$lines = array(
+		$lines  = array(
 			/* translators: %s: the person's name. */
 			sprintf( __( 'Hello %s,', 'rayetun-events-calendar' ), $rows[0]->name ),
 			'',
@@ -1724,10 +1846,16 @@ class Registrations {
 			sprintf( __( 'Here is the link to your booking at %s. You can see your places there, and cancel any you no longer need:', 'rayetun-events-calendar' ), $event['title'] ),
 			self::new_manage_link( $event, $email ),
 			'',
-			__( 'The link works for 24 hours. If you did not ask for it, you can ignore this email: nothing has changed.', 'rayetun-events-calendar' ),
-			'',
-			wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES ),
 		);
+		$others = count( My_Bookings::coming( strtolower( $email ), 0, (int) $event['id'] ) );
+		if ( $others ) {
+			/* translators: %d: number of other events. */
+			$lines[] = sprintf( _n( 'You also have places at %d other event. The same link shows them too.', 'You also have places at %d other events. The same link shows them too.', $others, 'rayetun-events-calendar' ), $others );
+			$lines[] = '';
+		}
+		$lines[] = __( 'The link works for 24 hours. If you did not ask for it, you can ignore this email: nothing has changed.', 'rayetun-events-calendar' );
+		$lines[] = '';
+		$lines[] = wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES );
 		/* translators: %s: event title. */
 		return self::mail( $email, sprintf( __( 'Your booking: %s', 'rayetun-events-calendar' ), $event['title'] ), $lines, self::reply_to( $event ) );
 	}
@@ -1747,10 +1875,12 @@ class Registrations {
 		}
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
+		// The key stands for the address, so it covers that address's places
+		// at any event, not only the one it was asked from.
 		$link  = self::manage_link( $key );
 		$row   = self::get( $id );
 		$event = $row ? Event::get( (int) $row->event_id ) : null;
-		if ( ! $link || ! $row || ! $event || (int) $row->event_id !== $link['event'] || strtolower( (string) $row->email ) !== $link['email'] || ! in_array( $row->status, self::EXPECTING, true ) ) {
+		if ( ! $link || ! $row || ! $event || strtolower( (string) $row->email ) !== $link['email'] || ! in_array( $row->status, self::EXPECTING, true ) ) {
 			self::$form['manage_error'] = __( 'That place could not be cancelled. It may already have been.', 'rayetun-events-calendar' );
 			return;
 		}
@@ -1817,7 +1947,7 @@ class Registrations {
 		$link = self::manage_link( $key );
 		$html = '<div class="rayec-manage" id="rayec-register-status-' . $id . '" tabindex="-1">';
 
-		if ( ! $link || $link['event'] !== $id ) {
+		if ( ! $link ) {
 			$html .= '<div class="rayec-notice"><p>' . esc_html__( 'This link has expired or does not work. Ask for a new one below; it is sent to the address you booked with.', 'rayetun-events-calendar' ) . '</p></div>';
 			return $html . '</div>' . self::manage_box( $event );
 		}
@@ -1850,9 +1980,14 @@ class Registrations {
 		if ( $online ) {
 			$html .= '<p class="rayec-manage__join">' . Frontend::icon( 'screen' ) . ' <a href="' . esc_url( $link_out ) . '">' . esc_html__( 'Join this event online', 'rayetun-events-calendar' ) . '</a></p>';
 		}
+		// The dates booked, for their own calendar, if the email is gone.
+		$calendar = My_Bookings::calendar_links( $event, $rows, $key, 'rayec-manage__cal-link' );
+		if ( '' !== $calendar ) {
+			$html .= '<p class="rayec-manage__cal">' . $calendar . '</p>';
+		}
 
 		$html .= '<p class="rayec-manage__more"><a href="' . esc_url( (string) $event['permalink'] . '#rayec-register-' . $id ) . '">' . esc_html__( 'Book another place', 'rayetun-events-calendar' ) . '</a></p>';
-		return $html . '</div>';
+		return $html . My_Bookings::others( $event, $link['email'], $key ) . '</div>';
 	}
 
 	/**
@@ -2145,7 +2280,7 @@ class Registrations {
 		if ( $event['rsvp']['capacity'] && ! self::left_on( $event, self::local_start( $event, $times[0] ) ) ) {
 			return '';
 		}
-		return '<a class="' . esc_attr( self::button_class( 'rayec-cta' ) ) . '" href="#rayec-register-' . (int) $event['id'] . '">' . esc_html( self::go_label( self::upcoming_dates( $event, 12, true ) ) ) . '</a> ';
+		return '<a class="' . esc_attr( self::button_class( 'rayec-cta' ) ) . '" href="#rayec-register-' . (int) $event['id'] . '">' . esc_html( self::go_label( self::upcoming_dates( $event, 12, true ), $event ) ) . '</a> ';
 	}
 
 	/**
@@ -2153,9 +2288,13 @@ class Registrations {
 	 * is more than one date to choose from, "Register" when there is one.
 	 *
 	 * @param array<int, array<string, mixed>> $dates Dates that can be chosen.
+	 * @param array<string, mixed>|null        $event Event, so a course says "Book every date".
 	 * @return string
 	 */
-	private static function go_label( array $dates ): string {
+	private static function go_label( array $dates, ?array $event = null ): string {
+		if ( $event && 'all' === Courses::mode( $event ) ) {
+			return __( 'Book every date', 'rayetun-events-calendar' );
+		}
 		$open = array_filter( $dates, static fn( $date ) => null === $date['left'] || $date['left'] > 0 );
 		return count( $open ) > 1 ? __( 'Choose a date', 'rayetun-events-calendar' ) : __( 'Register', 'rayetun-events-calendar' );
 	}
@@ -2255,7 +2394,7 @@ class Registrations {
 		$html .= self::detail_rows( $rows, 'rayec-details--stick' );
 		$dates = self::upcoming_dates( $event, 12, true );
 		if ( 0 !== $left || count( $dates ) > 1 ) {
-			$html .= '<a class="' . esc_attr( self::button_class( 'rayec-stick__go' ) ) . '" href="#rayec-register-' . $id . '">' . esc_html( self::go_label( $dates ) ) . '</a>';
+			$html .= '<a class="' . esc_attr( self::button_class( 'rayec-stick__go' ) ) . '" href="#rayec-register-' . $id . '">' . esc_html( self::go_label( $dates, $event ) ) . '</a>';
 		}
 		return $html . '</aside>';
 	}
@@ -2318,6 +2457,9 @@ class Registrations {
 				: __( 'There are no dates to register for at the moment.', 'rayetun-events-calendar' );
 		} elseif ( ! array_filter( $dates, static fn( $date ) => null === $date['left'] || $date['left'] > 0 ) ) {
 			$message = count( $dates ) > 1 ? __( 'Every date coming up is full.', 'rayetun-events-calendar' ) : __( 'This event is full.', 'rayetun-events-calendar' );
+		} elseif ( 'all' === Courses::mode( $event ) && 0 === Courses::left( Courses::dates( $event ) ) ) {
+			// Booked as a whole: one full date closes the course.
+			$message = __( 'One of the dates is full, so the course cannot be booked.', 'rayetun-events-calendar' );
 		}
 		if ( '' !== $message ) {
 			return $open . $head . $status . '<p class="rayec-book__closed">' . esc_html( $message ) . '</p>' . $lookup . $close;
@@ -2331,7 +2473,7 @@ class Registrations {
 			$form = '<details class="rayec-book__again"><summary>' . esc_html__( 'Register someone else, or for another date', 'rayetun-events-calendar' ) . '</summary>' . $form . '</details>';
 		} elseif ( 'compact' === $layout ) {
 			// One button; the browser's own disclosure opens the form, no script needed.
-			$form = '<details class="rayec-book__open"' . ( $errors ? ' open' : '' ) . '><summary class="' . esc_attr( self::button_class( 'rayec-book__toggle' ) ) . '">' . esc_html( self::go_label( $dates ) ) . '</summary>' . $form . '</details>';
+			$form = '<details class="rayec-book__open"' . ( $errors ? ' open' : '' ) . '><summary class="' . esc_attr( self::button_class( 'rayec-book__toggle' ) ) . '">' . esc_html( self::go_label( $dates, $event ) ) . '</summary>' . $form . '</details>';
 		}
 
 		if ( 'split' === $layout ) {
@@ -2411,6 +2553,15 @@ class Registrations {
 				/* translators: 1: places left, 2: places in total. */
 				$parts[] = sprintf( _n( '%1$d of %2$d place left', '%1$d of %2$d places left', $dates[0]['left'], 'rayetun-events-calendar' ), $dates[0]['left'], $capacity );
 			}
+		}
+		$mode = Courses::mode( $event );
+		if ( 'date' !== $mode ) {
+			$count   = count( Courses::dates( $event ) );
+			$parts[] = 'all' === $mode
+				/* translators: %d: number of dates. */
+				? sprintf( _n( '%d date, booked as one course', '%d dates, booked as one course', $count, 'rayetun-events-calendar' ), $count )
+				/* translators: %d: number of dates. */
+				: sprintf( _n( 'Book one date, or all %d', 'Book one date, or all %d', $count, 'rayetun-events-calendar' ), $count );
 		}
 		if ( $parts ) {
 			$html .= '<p class="rayec-book__status">' . esc_html( implode( ' · ', $parts ) ) . '</p>';
@@ -2532,12 +2683,22 @@ class Registrations {
 		$html .= '<input type="hidden" name="rayec_rsvp_event" value="' . $id . '">';
 		$html .= '<input type="hidden" name="rayec_rsvp_drawn" value="' . esc_attr( self::drawn_stamp( $event ) ) . '">';
 
-		// The date: a choice for a series, a fixed value for a single date.
-		if ( count( $dates ) > 1 ) {
+		// The date: every date for a course, a choice for a series, a fixed
+		// value for a single date.
+		$mode = Courses::mode( $event );
+		if ( 'all' === $mode ) {
+			$html .= '<input type="hidden" name="rayec_rsvp_date" value="all">';
+			$html .= self::error( $event, 'date', $errors );
+			$html .= self::course_dates( $event, Courses::dates( $event ) );
+		} elseif ( count( $dates ) > 1 || 'either' === $mode ) {
 			$html .= '<div class="rayec-field">' . self::label( $event, 'date', __( 'Date', 'rayetun-events-calendar' ) );
 			$html .= self::error( $event, 'date', $errors );
 			// Choosing a date redraws the details beside the form from these.
 			$html .= '<select id="' . esc_attr( self::fid( $event, 'date' ) ) . '" name="rayec_rsvp_date" required data-wp-on--change="actions.pick"' . self::described( $event, 'date', $errors ) . '>';
+			if ( 'either' === $mode ) {
+				$sent  = (string) ( $values['start'] ?? '' );
+				$html .= self::course_option( $event, 'all' === $sent );
+			}
 			foreach ( $dates as $date ) {
 				$full   = null !== $date['left'] && $date['left'] < 1;
 				$suffix = '';
@@ -2613,6 +2774,58 @@ class Registrations {
 		$policy = get_privacy_policy_url();
 		$html  .= '<p class="rayec-book__privacy">' . esc_html__( 'Your name and email address are used only to manage your place.', 'rayetun-events-calendar' ) . ( $policy ? ' <a href="' . esc_url( $policy ) . '">' . esc_html__( 'Privacy policy', 'rayetun-events-calendar' ) . '</a>' : '' ) . '</p>';
 		return $html . '</form>';
+	}
+
+	/**
+	 * The "Every date" choice at the top of the date list, for an event
+	 * booked by the date or as a whole.
+	 *
+	 * @param array<string, mixed> $event    Event.
+	 * @param bool                 $selected Whether it was the choice sent.
+	 * @return string
+	 */
+	private static function course_option( array $event, bool $selected ): string {
+		$dates = Courses::dates( $event );
+		$left  = Courses::left( $dates );
+		$count = count( $dates );
+		/* translators: %d: number of dates. */
+		$label  = sprintf( _n( 'Every date (%d date)', 'Every date (%d dates)', $count, 'rayetun-events-calendar' ), $count );
+		$data   = ' data-date="' . esc_attr( $label ) . '" data-time="' . esc_attr( $dates ? (string) $dates[0]['time'] : '' ) . '"';
+		$full   = null !== $left && $left < 1;
+		$suffix = '';
+		if ( $full ) {
+			$suffix = ' (' . __( 'a date is full', 'rayetun-events-calendar' ) . ')';
+		} elseif ( null !== $left ) {
+			/* translators: %d: places left on every date. */
+			$suffix = ' (' . sprintf( _n( '%d place left on every date', '%d places left on every date', $left, 'rayetun-events-calendar' ), $left ) . ')';
+			$places = self::places_text( $left, (int) $event['rsvp']['capacity'] );
+			$data  .= ' data-places="' . esc_attr( $places['text'] ) . '" data-fill="' . (int) $places['fill'] . '"';
+		}
+		return '<option value="all"' . $data . selected( $selected && ! $full, true, false ) . disabled( $full, true, false ) . '>' . esc_html( $label . $suffix ) . '</option>';
+	}
+
+	/**
+	 * The dates a course booking holds, said before the fields, so nobody
+	 * books a course without seeing what they are signing up for. A long
+	 * list shows its first dates and folds the rest away.
+	 *
+	 * @param array<string, mixed>             $event Event.
+	 * @param array<int, array<string, mixed>> $dates The course's dates.
+	 * @return string
+	 */
+	private static function course_dates( array $event, array $dates ): string {
+		$count = count( $dates );
+		$first = 6;
+		$items = array_map( static fn( $date ) => '<li>' . esc_html( (string) $date['short'] ) . '</li>', $dates );
+		$html  = '<div class="rayec-book__course" id="' . esc_attr( self::fid( $event, 'date' ) ) . '" tabindex="-1">';
+		/* translators: %d: number of dates. */
+		$html .= '<p class="rayec-book__course-title">' . esc_html( sprintf( _n( 'This booking is for the %d date below.', 'This booking is for all %d dates below.', $count, 'rayetun-events-calendar' ), $count ) ) . '</p>';
+		$html .= '<ul class="rayec-book__dates">' . implode( '', array_slice( $items, 0, $first ) ) . '</ul>';
+		if ( $count > $first ) {
+			/* translators: %d: number of further dates. */
+			$html .= '<details class="rayec-book__more"><summary>' . esc_html( sprintf( _n( 'Show %d more date', 'Show %d more dates', $count - $first, 'rayetun-events-calendar' ), $count - $first ) ) . '</summary><ul class="rayec-book__dates">' . implode( '', array_slice( $items, $first ) ) . '</ul></details>';
+		}
+		return $html . '</div>';
 	}
 
 	/**
@@ -2696,12 +2909,13 @@ class Registrations {
 	 * @return string
 	 */
 	private static function status_box( array $event ): string {
-		$id = (int) $event['id'];
+		$id  = (int) $event['id'];
+		$all = '1' === Frontend::param( 'rayec_all' );
 		if ( Frontend::param( 'rayec_registered' ) === (string) $id ) {
-			return '<div class="rayec-notice rayec-notice--ok" id="rayec-register-status-' . $id . '" tabindex="-1"><p><strong>' . esc_html__( 'You are registered.', 'rayetun-events-calendar' ) . '</strong> ' . esc_html__( 'We have emailed you the details, with a calendar file and a link to cancel if your plans change.', 'rayetun-events-calendar' ) . '</p></div>';
+			return '<div class="rayec-notice rayec-notice--ok" id="rayec-register-status-' . $id . '" tabindex="-1"><p><strong>' . esc_html( $all ? __( 'You are registered for every date.', 'rayetun-events-calendar' ) : __( 'You are registered.', 'rayetun-events-calendar' ) ) . '</strong> ' . esc_html( $all ? __( 'We have emailed you the details, with every date in one calendar file and a link to cancel if your plans change.', 'rayetun-events-calendar' ) : __( 'We have emailed you the details, with a calendar file and a link to cancel if your plans change.', 'rayetun-events-calendar' ) ) . '</p></div>';
 		}
 		if ( Frontend::param( 'rayec_cancelled' ) === (string) $id ) {
-			return '<div class="rayec-notice rayec-notice--ok" id="rayec-register-status-' . $id . '" tabindex="-1"><p><strong>' . esc_html__( 'Your place has been cancelled.', 'rayetun-events-calendar' ) . '</strong> ' . esc_html__( 'Thank you for letting us know.', 'rayetun-events-calendar' ) . '</p></div>';
+			return '<div class="rayec-notice rayec-notice--ok" id="rayec-register-status-' . $id . '" tabindex="-1"><p><strong>' . esc_html( $all ? __( 'Your places on every date have been cancelled.', 'rayetun-events-calendar' ) : __( 'Your place has been cancelled.', 'rayetun-events-calendar' ) ) . '</strong> ' . esc_html__( 'Thank you for letting us know.', 'rayetun-events-calendar' ) . '</p></div>';
 		}
 
 		$reg = absint( Frontend::param( 'rayec_cancel' ) );
@@ -2719,6 +2933,31 @@ class Registrations {
 		if ( ! $valid ) {
 			$message = '' !== $error ? $error : __( 'This cancellation link does not work any more. The place may already have been cancelled.', 'rayetun-events-calendar' );
 			return '<div class="rayec-notice" id="rayec-register-status-' . $id . '" tabindex="-1"><p>' . esc_html( $message ) . '</p></div>';
+		}
+
+		// A course's link offers to cancel every date it still holds.
+		$course = $all && '' !== Courses::key_of( $row )
+			? array_values( array_filter( Courses::rows( $id, Courses::key_of( $row ), array( 'confirmed', 'pending', 'waitlisted' ) ), static fn( $item ) => self::token_matches( $item, $key ) ) )
+			: array();
+		if ( count( $course ) > 1 ) {
+			$html  = '<div class="rayec-notice" id="rayec-register-status-' . $id . '" tabindex="-1">';
+			$html .= '<h3 class="rayec-notice__title">' . esc_html__( 'Cancel the whole course?', 'rayetun-events-calendar' ) . '</h3>';
+			if ( '' !== $error ) {
+				$html .= '<p class="rayec-field__error">' . esc_html( $error ) . '</p>';
+			}
+			/* translators: 1: person's name, 2: number of dates, 3: event title. */
+			$html .= '<p>' . esc_html( sprintf( __( '%1$s, this gives up your places on all %2$d dates of %3$s that you still hold:', 'rayetun-events-calendar' ), $row->name, count( $course ), $event['title'] ) ) . '</p><ul class="rayec-book__dates">';
+			foreach ( $course as $item ) {
+				$html .= '<li>' . esc_html( self::when( $event, (string) $item->occurrence_start ) ) . '</li>';
+			}
+			$html .= '</ul><form method="post" action="' . esc_url( (string) $event['permalink'] . '#rayec-register-status-' . $id ) . '">';
+			$html .= wp_nonce_field( 'rayec_cancel_' . $reg, 'rayec_cancel_nonce', false, false );
+			$html .= '<input type="hidden" name="rayec_cancel_place" value="' . esc_attr( (string) $reg ) . '">';
+			$html .= '<input type="hidden" name="rayec_key" value="' . esc_attr( $key ) . '">';
+			$html .= '<input type="hidden" name="rayec_cancel_all" value="1">';
+			$html .= '<p class="rayec-actions"><button type="submit" class="' . esc_attr( self::button_class() ) . '">' . esc_html__( 'Cancel every date', 'rayetun-events-calendar' ) . '</button> ';
+			$html .= '<a class="rayec-btn" href="' . esc_url( (string) $event['permalink'] ) . '">' . esc_html__( 'Keep my places', 'rayetun-events-calendar' ) . '</a></p>';
+			return $html . '</form></div>';
 		}
 
 		// Cancelling takes a button press, never just opening the link: mail
@@ -3221,7 +3460,7 @@ class Registrations {
 	 * @param array<string, mixed> $event Event.
 	 * @return string[]
 	 */
-	private static function reply_to( array $event ): array {
+	public static function reply_to( array $event ): array {
 		$organiser = $event['organizer'] ?? null;
 		return ( $organiser && is_email( (string) $organiser['email'] ) ) ? array( 'Reply-To: ' . $organiser['email'] ) : array();
 	}

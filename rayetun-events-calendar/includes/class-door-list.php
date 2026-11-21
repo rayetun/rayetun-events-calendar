@@ -175,10 +175,22 @@ class Door_List {
 		$html .= '<th scope="col">' . esc_html__( 'Access requirements', 'rayetun-events-calendar' ) . '</th>';
 		$html .= '</tr></thead><tbody>';
 		foreach ( $rows as $row ) {
-			$arrived = 'attended' === $row->status;
+			$here    = Check_In::arrived_places( $row );
+			$arrived = $here >= (int) $row->places;
 			$guests  = Registrations::guests( $row );
-			$html   .= '<tr><td class="rayec-door__tick"><span class="rayec-door__box' . ( $arrived ? ' is-ticked' : '' ) . '" aria-hidden="true"></span><span class="rayec-door__sr">' . esc_html( $arrived ? __( 'Arrived', 'rayetun-events-calendar' ) : __( 'Not yet', 'rayetun-events-calendar' ) ) . '</span></td>';
-			$html   .= '<td><span class="rayec-door__name">' . esc_html( (string) $row->name ) . '</span>';
+			if ( $arrived ) {
+				$said = __( 'Arrived', 'rayetun-events-calendar' );
+			} elseif ( $here ) {
+				/* translators: 1: places that have arrived, 2: places booked. */
+				$said = sprintf( __( '%1$d of %2$d here', 'rayetun-events-calendar' ), $here, (int) $row->places );
+			} else {
+				$said = __( 'Not yet', 'rayetun-events-calendar' );
+			}
+			// Part of a booking here: the box is left for the rest, with the count beside it.
+			$html .= '<tr><td class="rayec-door__tick"><span class="rayec-door__box' . ( $arrived ? ' is-ticked' : '' ) . '" aria-hidden="true"></span>';
+			$html .= $here && ! $arrived ? '<span class="rayec-door__part">' . esc_html( $said ) . '</span>' : '<span class="rayec-door__sr">' . esc_html( $said ) . '</span>';
+			$html .= '</td>';
+			$html .= '<td><span class="rayec-door__name">' . esc_html( (string) $row->name ) . '</span>';
 			if ( $guests ) {
 				/* translators: %s: names of the others in the booking. */
 				$html .= '<span class="rayec-door__with">' . esc_html( sprintf( __( 'with %s', 'rayetun-events-calendar' ), wp_sprintf_l( '%l', $guests ) ) ) . '</span>';

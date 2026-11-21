@@ -57,9 +57,7 @@ export function PageHeader( { title, subtitle, children } ) {
 		<header className="rayec-head">
 			<div>
 				<h1 className="rayec-head__title">{ title }</h1>
-				{ subtitle && (
-					<p className="rayec-head__sub">{ subtitle }</p>
-				) }
+				{ subtitle && <p className="rayec-head__sub">{ subtitle }</p> }
 			</div>
 			{ children && (
 				<div className="rayec-head__actions">{ children }</div>
@@ -176,7 +174,12 @@ export function bookedLabel( booked, capacity ) {
 		  )
 		: sprintf(
 				/* translators: %d: places booked. */
-				_n( '%d booked', '%d booked', booked, 'rayetun-events-calendar' ),
+				_n(
+					'%d booked',
+					'%d booked',
+					booked,
+					'rayetun-events-calendar'
+				),
 				booked
 		  );
 }
@@ -209,10 +212,7 @@ export function OccurrenceRow( { item } ) {
 						>
 							<Icon name="repeat" size={ 13 } />
 							<span className="screen-reader-text">
-								{ __(
-									'(repeats)',
-									'rayetun-events-calendar'
-								) }
+								{ __( '(repeats)', 'rayetun-events-calendar' ) }
 							</span>
 						</span>
 					) }

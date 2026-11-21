@@ -104,7 +104,10 @@ export default function SetupGuide( { open, onClose, onState } ) {
 	const steps = [
 		{
 			name: __( 'View', 'rayetun-events-calendar' ),
-			title: __( 'How should the calendar open?', 'rayetun-events-calendar' ),
+			title: __(
+				'How should the calendar open?',
+				'rayetun-events-calendar'
+			),
 			help: __(
 				'Whatever you choose, visitors can switch between month, week, day and list themselves.',
 				'rayetun-events-calendar'
@@ -210,7 +213,10 @@ export default function SetupGuide( { open, onClose, onState } ) {
 		},
 		{
 			name: __( 'Go live', 'rayetun-events-calendar' ),
-			title: __( 'That is the setting-up done', 'rayetun-events-calendar' ),
+			title: __(
+				'That is the setting-up done',
+				'rayetun-events-calendar'
+			),
 			help: __(
 				'Everything you just chose is in Settings, and this guide is in the header whenever you want it again.',
 				'rayetun-events-calendar'
@@ -289,7 +295,10 @@ export default function SetupGuide( { open, onClose, onState } ) {
 
 	return (
 		<Modal
-			title={ __( 'Setting up your calendar', 'rayetun-events-calendar' ) }
+			title={ __(
+				'Setting up your calendar',
+				'rayetun-events-calendar'
+			) }
 			onRequestClose={ () => close( false ) }
 			className="rayec-setup"
 			overlayClassName="rayec-setup-over"

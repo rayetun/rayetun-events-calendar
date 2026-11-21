@@ -5,6 +5,7 @@ import { __, sprintf, _n } from '@wordpress/i18n';
 
 import { api, config, useApp } from '../lib';
 import { Icon } from '../icons';
+import BookingOverview from '../components/booking-overview';
 import {
 	useLoad,
 	Panel,
@@ -187,10 +188,7 @@ function Checklist( { data } ) {
 				run(
 					'page',
 					api.post( '/calendar-page' ),
-					__(
-						'Calendar page created.',
-						'rayetun-events-calendar'
-					)
+					__( 'Calendar page created.', 'rayetun-events-calendar' )
 				),
 		},
 	];
@@ -257,30 +255,35 @@ function Checklist( { data } ) {
 					);
 				} ) }
 			</ul>
-			{ config.canManage && ! data.has_samples && ! data.checklist.event && (
-				<p className="rayec-checklist__sample">
-					{ __(
-						'Want to look around first?',
-						'rayetun-events-calendar'
-					) }{ ' ' }
-					<Button
-						variant="link"
-						disabled={ busy === 'sample' }
-						onClick={ () =>
-							run(
-								'sample',
-								api.post( '/sample-data' ),
-								__(
-									'Sample events added. Remove them any time in Settings.',
-									'rayetun-events-calendar'
+			{ config.canManage &&
+				! data.has_samples &&
+				! data.checklist.event && (
+					<p className="rayec-checklist__sample">
+						{ __(
+							'Want to look around first?',
+							'rayetun-events-calendar'
+						) }{ ' ' }
+						<Button
+							variant="link"
+							disabled={ busy === 'sample' }
+							onClick={ () =>
+								run(
+									'sample',
+									api.post( '/sample-data' ),
+									__(
+										'Sample events added. Remove them any time in Settings.',
+										'rayetun-events-calendar'
+									)
 								)
-							)
-						}
-					>
-						{ __( 'Add sample events', 'rayetun-events-calendar' ) }
-					</Button>
-				</p>
-			) }
+							}
+						>
+							{ __(
+								'Add sample events',
+								'rayetun-events-calendar'
+							) }
+						</Button>
+					</p>
+				) }
 		</Panel>
 	);
 }
@@ -358,14 +361,20 @@ export default function Home() {
 					icon="clock"
 					tone="amber"
 					value={ stats.this_week }
-					label={ __( 'In the next 7 days', 'rayetun-events-calendar' ) }
+					label={ __(
+						'In the next 7 days',
+						'rayetun-events-calendar'
+					) }
 					href="#/planner"
 				/>
 				<Stat
 					icon="repeat"
 					tone="indigo"
 					value={ stats.recurring }
-					label={ __( 'Repeating series', 'rayetun-events-calendar' ) }
+					label={ __(
+						'Repeating series',
+						'rayetun-events-calendar'
+					) }
 					href="#/events"
 				/>
 				<Stat
@@ -396,6 +405,15 @@ export default function Home() {
 				) }
 			</div>
 
+			{ data.bookings && data.bookings.length > 0 && (
+				<Panel
+					title={ __( 'Booking now', 'rayetun-events-calendar' ) }
+					icon="users"
+					className="rayec-panel--ov"
+				>
+					<BookingOverview items={ data.bookings } />
+				</Panel>
+			) }
 			<div className="rayec-cols">
 				<div className="rayec-cols__main">
 					<Panel
@@ -422,10 +440,7 @@ export default function Home() {
 					</Panel>
 
 					<Panel
-						title={ __(
-							'Next 7 days',
-							'rayetun-events-calendar'
-						) }
+						title={ __( 'Next 7 days', 'rayetun-events-calendar' ) }
 						icon="planner"
 						action={
 							<a href="#/planner">

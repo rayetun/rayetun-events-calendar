@@ -30,6 +30,9 @@ class Plugin {
 		Occurrences::init();
 		Registrations::init();
 		Door_List::init();
+		Check_In::init();
+		My_Bookings::init();
+		Reminders::init();
 		Rest::init();
 		Frontend::init();
 		Blocks::init();

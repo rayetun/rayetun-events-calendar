@@ -905,6 +905,10 @@
 /* The wrapper is wide only to make room for the box; the description keeps
    the theme's reading width whether the box shows or not. */
 .rayec-event-layout__main {
+	/* A set width, not shrink-to-fit: the auto margins below would otherwise
+	   shrink it in the grid to its content, and the size-contained panels in
+	   it measure as nothing, so the column would fold to zero. */
+	width: 100%;
 	min-width: 0;
 	max-width: var(--wp--style--global--content-size, none);
 	margin-inline: auto;
@@ -1061,6 +1065,44 @@
 	margin-top: 0.2em;
 	margin-top: calc((1lh - 16px) / 2);
 	color: var(--rayec-accent);
+}
+
+.rayec-fact__note a {
+	color: inherit;
+	text-underline-offset: 3px;
+	overflow-wrap: anywhere;
+}
+
+/* A phone number is read as one piece, so it does not break in the middle. */
+.rayec-fact__note .rayec-fact__phone {
+	white-space: nowrap;
+}
+
+/* "Contact and more about them" points down to the card at the foot. */
+.rayec-fact__note .rayec-fact__jump {
+	display: inline-flex;
+	gap: 7px;
+	align-items: flex-start;
+}
+
+.rayec-fact__jump .rayec-ico {
+	transform: rotate(90deg);
+}
+
+/* A part of the page jumped to stops a little below the top of the window,
+   and below the admin bar for those signed in. */
+.rayec-single [id^="rayec-"] {
+	scroll-margin-top: 24px;
+}
+
+.admin-bar .rayec-single [id^="rayec-"] {
+	scroll-margin-top: 56px;
+}
+
+/* A heading given focus on arrival is not a control, so no ring. */
+.rayec-single h2[tabindex="-1"]:focus,
+.rayec-single h3[tabindex="-1"]:focus {
+	outline: none;
 }
 
 /* The time belongs with the date above it, so it is not muted. */
@@ -2119,6 +2161,39 @@
 	max-width: none;
 }
 
+/* A course: the dates the booking holds, before the fields. */
+.rayec-book__course {
+	padding: 14px 16px;
+	border: 1px solid var(--rayec-line);
+	border-radius: calc(var(--rayec-radius) * 0.75);
+	background: var(--rayec-soft);
+}
+
+.rayec-book__course-title {
+	margin: 0 0 6px;
+	font-weight: 600;
+}
+
+.rayec-book__dates {
+	margin: 0;
+	padding-left: 1.2em;
+	line-height: 1.6;
+}
+
+.rayec-book__more {
+	margin-top: 4px;
+}
+
+.rayec-book__more summary {
+	cursor: pointer;
+	color: var(--rayec-accent);
+	font-weight: 600;
+}
+
+.rayec-notice .rayec-book__dates {
+	margin: 0 0 12px;
+}
+
 .rayec-book__row {
 	display: grid;
 	gap: 18px;
@@ -3047,4 +3122,523 @@
 	.rayec-card:focus-within {
 		outline-color: Highlight;
 	}
+}
+
+/* ------------------------------------------------- My bookings
+ * Every place someone holds on the site: one card per event, its dates
+ * inside, each with its own Cancel. The form asking for the link reuses
+ * the booking card's fields.
+ */
+.rayec-mine__box {
+	container-type: inline-size;
+	padding: clamp(18px, 3vw, 28px);
+	border: 1px solid var(--rayec-line);
+	border-radius: var(--rayec-radius);
+	background: var(--rayec-soft);
+}
+
+.rayec-mine__box:focus {
+	outline: none;
+}
+
+.rayec-mine .rayec-mine__title {
+	margin: 0 0 8px;
+	font-size: 1.5em;
+	line-height: 1.2;
+}
+
+.rayec-mine__lead,
+.rayec-mine__note,
+.rayec-mine__who {
+	margin: 0 0 20px;
+	color: var(--rayec-muted);
+}
+
+.rayec-mine__form {
+	display: grid;
+	gap: 16px;
+	justify-items: start;
+	max-width: 30rem;
+}
+
+.rayec-mine__form .rayec-field {
+	width: 100%;
+}
+
+.rayec-mine__count {
+	margin: 0 0 12px;
+	font-weight: 600;
+}
+
+.rayec-mine__empty {
+	margin: 0 0 16px;
+}
+
+.rayec-mine__events,
+.rayec-mine__dates,
+.rayec-mine__past ul,
+.rayec-manage__others ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.rayec-mine__events {
+	display: grid;
+	gap: 16px;
+	margin-bottom: 20px;
+}
+
+.rayec-mine__event {
+	display: grid;
+	gap: 12px;
+	padding: 18px;
+	border: 1px solid var(--rayec-line);
+	border-radius: calc(var(--rayec-radius) * 0.75);
+	background: var(--rayec-bg, transparent);
+}
+
+.rayec-mine__head {
+	display: flex;
+	gap: 14px;
+	align-items: center;
+}
+
+.rayec-mine__img {
+	flex: none;
+	width: 64px;
+	height: 64px;
+	border-radius: min(10px, var(--rayec-radius));
+	object-fit: cover;
+}
+
+.rayec-mine .rayec-mine__name {
+	margin: 0;
+	font-size: 1.15em;
+	line-height: 1.3;
+}
+
+.rayec-mine__name a {
+	color: inherit;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 3px;
+}
+
+.rayec-mine__where,
+.rayec-mine__when,
+.rayec-mine__more a {
+	display: flex;
+	gap: 8px;
+	align-items: flex-start;
+}
+
+/* Icons sit on the first line of text that wraps. */
+.rayec-mine__where .rayec-ico,
+.rayec-mine__when .rayec-ico {
+	margin-top: calc((1lh - 16px) / 2);
+}
+
+.rayec-mine__more a {
+	align-items: center;
+}
+
+.rayec-mine__where {
+	margin: 4px 0 0;
+	color: var(--rayec-muted);
+}
+
+.rayec-mine__where .rayec-ico,
+.rayec-mine__when .rayec-ico,
+.rayec-mine__links .rayec-ico {
+	flex: none;
+	color: var(--rayec-accent);
+}
+
+.rayec-mine__status {
+	margin: 6px 0 0;
+	font-weight: 700;
+}
+
+.rayec-mine__course {
+	margin: 0;
+	padding: 8px 12px;
+	border-radius: min(10px, var(--rayec-radius));
+	background: color-mix(in srgb, var(--rayec-accent) 10%, transparent);
+}
+
+.rayec-mine__dates {
+	display: grid;
+	border-top: 1px solid var(--rayec-line);
+}
+
+.rayec-mine__date {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 16px;
+	align-items: center;
+	justify-content: space-between;
+	padding: 12px 0;
+	border-bottom: 1px solid var(--rayec-line);
+}
+
+.rayec-mine__info {
+	display: grid;
+	flex: 1 1 16rem;
+	gap: 2px;
+}
+
+.rayec-mine__when {
+	margin: 0;
+	font-weight: 700;
+}
+
+.rayec-mine__facts {
+	margin: 0;
+	padding-inline-start: 24px;
+	color: var(--rayec-muted);
+}
+
+.rayec-mine__cancel {
+	margin: 0;
+}
+
+.rayec-mine__links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 24px;
+	margin: 0;
+	font-weight: 600;
+}
+
+.rayec-mine__links a {
+	display: inline-flex;
+	gap: 8px;
+	align-items: center;
+	min-height: 44px;
+}
+
+.rayec-mine__fold > summary {
+	display: flex;
+	align-items: center;
+	min-height: 44px;
+	font-weight: 600;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+
+.rayec-mine__fold > summary:focus-visible {
+	outline: 3px solid var(--rayec-accent);
+	outline-offset: 2px;
+}
+
+.rayec-mine__fold[open] > summary {
+	margin-bottom: 4px;
+}
+
+.rayec-mine__fold .rayec-mine__dates {
+	border-top: 0;
+}
+
+.rayec-mine__past {
+	margin: 0 0 16px;
+}
+
+.rayec-mine__past > summary {
+	display: flex;
+	align-items: center;
+	min-height: 44px;
+	font-weight: 600;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+
+.rayec-mine__past > summary:focus-visible {
+	outline: 3px solid var(--rayec-accent);
+	outline-offset: 2px;
+}
+
+.rayec-mine__past li,
+.rayec-manage__others li {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px 10px;
+	padding: 8px 0;
+	border-bottom: 1px solid var(--rayec-line);
+}
+
+.rayec-mine__past li span,
+.rayec-manage__others li span {
+	color: var(--rayec-muted);
+}
+
+.rayec-mine__more {
+	margin: 0;
+	font-weight: 600;
+}
+
+.rayec-mine__more .rayec-ico {
+	color: var(--rayec-accent);
+}
+
+/* On an event page opened from the link: the person's other events. */
+.rayec-manage__others {
+	margin-top: 20px;
+	padding-top: 16px;
+	border-top: 1px solid var(--rayec-line);
+}
+
+.rayec-manage__others .rayec-manage__subtitle {
+	margin: 0 0 6px;
+	font-size: 1.05em;
+	font-weight: 700;
+}
+
+.rayec-manage__others .rayec-manage__more {
+	margin-top: 12px;
+}
+
+@container (max-width: 420px) {
+	.rayec-mine__img {
+		width: 48px;
+		height: 48px;
+	}
+
+	.rayec-mine__date {
+		align-items: stretch;
+	}
+
+	.rayec-mine__cancel,
+	.rayec-mine__cancel button {
+		width: 100%;
+	}
+}
+
+.rayec-theme--contrast .rayec-mine__box,
+.rayec-theme--contrast .rayec-mine__event {
+	border: 2px solid #000;
+}
+
+@media (forced-colors: active) {
+	.rayec-mine__box,
+	.rayec-mine__event {
+		border: 1px solid CanvasText;
+	}
+}
+
+/* About the organiser: a card at the foot of the event page. */
+.rayec-host__card {
+	container-type: inline-size;
+	padding: clamp(18px, 3vw, 24px);
+	border: 1px solid var(--rayec-line);
+	border-radius: var(--rayec-radius);
+	background: var(--rayec-soft);
+}
+
+.rayec-host__head {
+	display: flex;
+	gap: 16px;
+	align-items: center;
+}
+
+.rayec-host__logo {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 64px;
+	height: 64px;
+	border-radius: 50%;
+	object-fit: cover;
+	box-shadow: 0 0 0 1px var(--rayec-line);
+}
+
+.rayec-host__initials {
+	background: color-mix(in srgb, var(--rayec-accent) 14%, transparent);
+	color: var(--rayec-accent);
+	font-size: 1.35rem;
+	font-weight: 700;
+	letter-spacing: 0.02em;
+	line-height: 1;
+	box-shadow: none;
+}
+
+.rayec-host__who {
+	min-width: 0;
+}
+
+.rayec-single .rayec-host__name {
+	margin: 0;
+	font-size: 1.15em;
+	font-weight: 700;
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+}
+
+.rayec-host__count {
+	margin: 2px 0 0;
+	color: var(--rayec-muted);
+	font-size: 0.9375rem;
+}
+
+.rayec-host__about {
+	max-width: 65ch;
+	margin: 16px 0 0;
+	font-size: 1rem;
+	line-height: 1.6;
+}
+
+.rayec-host__contact {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 20px;
+	margin: 12px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.rayec-host__contact a {
+	display: inline-flex;
+	gap: 8px;
+	align-items: center;
+	min-height: 44px;
+	color: inherit;
+	font-size: 0.9375rem;
+	text-decoration: underline;
+	text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+	text-underline-offset: 3px;
+	overflow-wrap: anywhere;
+}
+
+.rayec-host__contact a:hover {
+	text-decoration-color: currentColor;
+}
+
+.rayec-host__contact .rayec-ico {
+	flex: none;
+	color: var(--rayec-accent);
+}
+
+.rayec-host__foot {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 16px;
+	align-items: flex-start;
+	margin-top: 16px;
+	padding-top: 16px;
+	border-top: 1px solid var(--rayec-line);
+}
+
+/* The theme's button can be inline; these sit in rows, so they need their room. */
+.rayec-host__all,
+.rayec-host .rayec-sub__list a {
+	display: inline-flex;
+	gap: 8px;
+	align-items: center;
+	justify-content: center;
+	min-height: 44px;
+}
+
+.rayec-host__all .rayec-ico {
+	order: 2;
+}
+
+.rayec-host__follow {
+	flex: 1 1 16rem;
+	min-width: 0;
+}
+
+.rayec-host__follow > summary {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	min-height: 44px;
+	font-size: 0.9375rem;
+	font-weight: 500;
+	line-height: 1.4;
+	text-decoration: underline;
+	text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+
+.rayec-host__follow > summary:hover {
+	text-decoration-color: currentColor;
+}
+
+.rayec-host__follow > summary .rayec-ico {
+	flex: none;
+	color: var(--rayec-accent);
+}
+
+.rayec-host__follow > summary:focus-visible {
+	outline: 3px solid var(--rayec-accent);
+	outline-offset: 2px;
+}
+
+.rayec-host__note {
+	max-width: 60ch;
+	margin: 4px 0 0;
+	color: var(--rayec-muted);
+	font-size: 0.9375rem;
+}
+
+/* An open follow panel takes the whole row, under the link to the events. */
+.rayec-host__follow[open] {
+	flex-basis: 100%;
+}
+
+@container (max-width: 420px) {
+	.rayec-host__logo {
+		width: 52px;
+		height: 52px;
+	}
+
+	.rayec-host__all,
+	.rayec-host .rayec-sub__list li,
+	.rayec-host .rayec-sub__list a {
+		width: 100%;
+	}
+}
+
+.rayec-theme--contrast .rayec-host__card {
+	border: 2px solid #000;
+}
+
+.rayec-theme--contrast .rayec-host__count,
+.rayec-theme--contrast .rayec-host__note {
+	color: #000;
+}
+
+@media (forced-colors: active) {
+	.rayec-host__card {
+		border: 1px solid CanvasText;
+	}
+
+	.rayec-host__logo {
+		border: 1px solid CanvasText;
+	}
+}
+
+/* Putting the places booked in a calendar: on the event page's "Your
+   booking" and on each card in My bookings. */
+.rayec-manage__cal {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 24px;
+	margin: 0 0 8px;
+	font-weight: 600;
+}
+
+.rayec-manage__cal-link,
+.rayec-mine__cal {
+	display: inline-flex;
+	gap: 8px;
+	align-items: center;
+	min-height: 44px;
+}
+
+.rayec-manage__cal-link .rayec-ico {
+	flex: none;
+	color: var(--rayec-accent);
 }

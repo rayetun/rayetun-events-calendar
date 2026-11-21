@@ -134,6 +134,14 @@ class Blocks {
 				'render'      => 'render_register',
 				'shortcode'   => 'rayec_register',
 			),
+			'rayec/my-bookings'   => array(
+				'title'       => __( 'My bookings', 'rayetun-events-calendar' ),
+				'description' => __( 'Lets people see and cancel their places at every event, from a link emailed to them. No account needed.', 'rayetun-events-calendar' ),
+				'icon'        => 'tickets-alt',
+				'attributes'  => array(),
+				'render'      => 'render_my_bookings',
+				'shortcode'   => 'rayec_my_bookings',
+			),
 		);
 
 		foreach ( $blocks as $name => $block ) {
@@ -628,6 +636,16 @@ class Blocks {
 		$hints = self::yes( $atts['hints'] ?? true );
 
 		return '<div ' . self::wrapper( 'rayec-cal rayec-register', $atts ) . '>' . Registrations::render( $event, $dates[0] ?? null, $heading, sanitize_key( (string) ( $atts['layout'] ?? '' ) ), $show, $hints ) . '</div>';
+	}
+
+	/**
+	 * My bookings block and [rayec_my_bookings] shortcode.
+	 *
+	 * @param array<string, mixed>|string $atts Attributes.
+	 * @return string
+	 */
+	public static function render_my_bookings( $atts ): string {
+		return My_Bookings::render( $atts );
 	}
 
 	/**

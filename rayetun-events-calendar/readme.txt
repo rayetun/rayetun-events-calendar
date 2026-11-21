@@ -1,7 +1,7 @@
 === RayEtun Accessible Events Calendar ===
 Contributors:      rayetun
 Donate link:       https://wise.com/pay/me/mdrayhanu2
-Tags:              events, event calendar, recurring events, accessibility, calendar
+Tags:              events, event calendar, event registration, recurring events, accessibility
 Requires at least: 6.9
 Tested up to:      7.1
 Requires PHP:      8.1
@@ -9,11 +9,11 @@ Stable tag:        1.0.0
 License:           GPLv2 or later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
-Accessible event calendar with recurring events, month, week, day and list views, venues, iCal import and export, blocks and shortcodes.
+Accessible event calendar with free event registration, recurring events, month, week, day and list views, venues, and iCal import and export.
 
 == Description ==
 
-📅 **RayEtun Accessible Events Calendar** is a free **event calendar and event management plugin** for WordPress. Create one-off, multi-day and **recurring events**; show them in **month, week, day and list views**; keep **venues, organisers, speakers and programmes** on file; **import** from iCalendar feeds, `.ics` files and CSV spreadsheets; and let visitors **subscribe** in Google Calendar, Outlook or Apple Calendar.
+📅 **RayEtun Accessible Events Calendar** is a free **event calendar and event management plugin** for WordPress. Create one-off, multi-day and **recurring events**; show them in **month, week, day and list views**; keep **venues, organisers, speakers and programmes** on file; **import** from iCalendar feeds, `.ics` files and CSV spreadsheets; and let visitors **subscribe** in Google Calendar, Outlook or Apple Calendar. And let people **book a free place**, with no account, then check them in at the door.
 
 Accessibility is part of what ships, not a setting to find. The month grid is a real HTML table with arrow-key navigation, every control works before a line of JavaScript runs, and colour never carries meaning on its own. The **Accessibility Guard** then checks your own event content against **21 rules** before you publish, and tells you what to do about each one.
 
@@ -24,9 +24,14 @@ Scheduling is typed, not clicked: write *"Yoga every Tue and Thu at 6pm until Ju
 * 📅 **Month, week, day and list views** — responsive, keyboard-navigable, no page reload
 * 🔁 **Recurring events** — daily, weekly, monthly (by date or by "second Tuesday") and yearly, with intervals, excluded dates and public holidays. A weekly class running two years is **one event**, not 104 posts
 * 🕐 **Time zones** — a 6pm class stays at 6pm when the clocks change
+* 🎟️ **Free event registration** — places per date, a confirmation email with a calendar file, cancelling by link, and no account needed
+* 📚 **Courses** — book every date of a series in one go, or one date at a time
+* 📧 **Emails that matter** — a reminder the day before, news to the people booked, and a note to each of them if the event is cancelled or moved
+* 🚪 **At the door** — a printable door list, and check-in by name on a phone
+* 🙋 **My bookings** — every place a visitor holds on your site, from one emailed link
 * ♿ **Accessibility Guard** — 21 checks on every event, each with a plain-English fix
 * 🏛️ **Venues, organisers, speakers and programmes** — with rooms inside venues and real access details
-* 🧩 **Four blocks and four shortcodes**, four block patterns, and block bindings
+* 🧩 **Six blocks and six shortcodes**, four block patterns, and block bindings
 * 📥 **Import** — iCalendar feeds, `.ics` files, CSV spreadsheets, and a migration from The Events Calendar
 * 📤 **Export and subscribe** — iCalendar feeds, Google Calendar, Outlook, Apple Calendar, per-event `.ics`
 * 🔍 **SEO** — `Event` JSON-LD structured data, an events sitemap, Open Graph and Twitter tags
@@ -61,6 +66,47 @@ Type the schedule instead of filling in six dropdowns. **"Every second Tuesday a
 * ✂️ **Edit one date, or this and all following** — move, skip, end or split the series, each with exact Undo
 * 🕐 **More than one start time a day** — "10am and 2pm tour" is one event with two sessions
 
+= 🎟️ Free event registration =
+
+Switch on **Take registrations** for an event and its page gains a booking card. People book a free place with a name and an email address; nobody needs an account, and there is no CAPTCHA to solve.
+
+* 🔢 **Places per date** — a weekly class with 12 places has 12 places every week, and the calendar shows "3 places left" and "Full" from the real count
+* 📚 **Courses** — for a series, people can book one date, every date as a course, or either. A course is all or nothing: it is booked only if every date has room
+* 🕰️ **Opens and closes when you say** — from publishing or a set time, until the start or a set time before each date
+* ♿ **Access requirements** — people can say what would help them take part; only organisers see the answer, and it is repeated back in their confirmation
+* 👥 **Names for each guest**, when one person books more than one place (optional)
+* 📧 **A confirmation email** in plain text, with a calendar file for the date booked, and a link to cancel that asks before it does anything
+* 🔒 **An online event's joining link goes only to the people booked** — in their email and on their booking page, not on the public page or in the feed
+* ⚡ **Books in place**, with no page load, and still works as an ordinary form with JavaScript switched off
+* 🎨 **Three looks for the card** — the form ready to fill in, one Register button that opens it, or the event's details beside the form — and the theme's own button when you follow your theme
+* 🤖 **Quiet spam protection** — a form sent in under three seconds is asked to try again, and one connection can book 20 times an hour
+
+= 🙋 For the people who book =
+
+* 🔗 **Manage my booking without an account** — "Already booked?" emails a link that works for 24 hours, and the page answers the same whatever address is typed, so it never tells anyone who is going
+* 📋 **My bookings** — a block and shortcode listing every place someone holds on your site, by event, with cancelling
+* 📅 **Their dates in their own calendar, any time** — from their booking page and from My bookings: one file with every date they booked, a whole course included, or Google Calendar for a single date. An online event's joining link comes with it
+* ⏰ **A reminder the day before**, with the time, the place, the places booked and how to give them back (on by default, and can be switched off per event)
+* 📣 **Told when plans change** — everyone booked on a coming date is emailed if the event is cancelled, postponed, moved online or put back. A change made by mistake and undone within a minute sends nothing
+
+= 🚪 Running the bookings and the door =
+
+* 👀 **Who is coming**, in the event drawer — every booking by date, the access requests, cancel and restore, and a CSV download that is safe to open in a spreadsheet
+* ➕ **Add someone by hand** for people who phone or call in, with or without an email address
+* ✉️ **Email the people booked** on one date or all of them, about that event — a new room, the parking, what to bring
+* 🖨️ **A printable door list** for each date, in large type, sorted by name, with a tick box
+* ✅ **Check-in at the door** — by name, on a phone, with the count going up as people arrive. A booking for three can arrive as two ("2 of 3 here"), or all at once with one press. Open it on the door phone by scanning a QR code in the dashboard, or bookmark it or send it to whoever runs the door. Every button still works without JavaScript
+* 📊 **Booking now** on the dashboard — the next dates taking bookings, each with the places booked out of the places there are, a bar, and the days to go
+
+= 📄 The event page =
+
+* 🧾 **The key facts at the top** — when, where, the places left, the access on offer and the organiser, with Register and Add to calendar
+* 💡 **Good to know** — how long it lasts, in person or online, the price, the age and the cancellation policy, as tiles
+* 🧭 **Getting there** — Walk, Cycle, Public transport and Drive buttons that open directions to the venue
+* ♿ **Access at the event itself** — live captions, sign language, audio description, a relaxed session, easy-read materials and a free place for a companion, beside the venue's own access details
+* 🏷️ **About the organiser** — their logo or initials, a few words, how to reach them, all their events, and a calendar feed of their events alone
+* ➡️ **More events like this** — up to three from the same categories, so a full date is not a dead end
+
 = 🗓️ Four calendar views =
 
 * 📅 **Month** — a real HTML table with arrow-key navigation, preview cards on hover **and on keyboard focus**, and "+ N more" on busy days
@@ -79,6 +125,9 @@ Every block works as a shortcode too, so the Classic Editor, page builders, widg
 * 🗓️ **Mini calendar** — a compact month marking the days that have events — `[rayec_mini_calendar]`
 * 📋 **Upcoming events** — the next few, with date badge, time, place and optional image — `[rayec_upcoming]`
 * ⏳ **Event countdown** — to the next event or one you pick — `[rayec_countdown]`
+* 🎟️ **Event registration** — one event's booking card on any page, such as a landing page — `[rayec_register event="123"]`
+* 🙋 **My bookings** — the visitor's own places on your site — `[rayec_my_bookings]`
+* 🎨 **Style settings on every block** — colours, text size, spacing, an accent colour, and square, soft or round corners
 * 🧱 **Four block patterns** and **block bindings** (`rayec/event`), so any paragraph, heading or button can show the event's when, where, cost, organiser or programme
 
 = 📥 Import: iCalendar, CSV and The Events Calendar =
@@ -93,7 +142,7 @@ Nothing is written until you have read the plan: how many events would be added,
 = 📤 Feeds, subscribe links and SEO =
 
 * 📅 **Subscribe to this calendar** — Google Calendar, Outlook, Apple Calendar or an `.ics` download, keeping whatever filters are in use
-* 🏷️ **Filtered feeds** — the iCalendar feed takes a category or a venue
+* 🏷️ **Filtered feeds** — the iCalendar feed takes a category, a venue or an organiser
 * ➕ **Add to Google Calendar** and a per-event `.ics` on every event page; your RSS feed gains the date and place
 * 🧾 **`Event` JSON-LD structured data** with the venue, its coordinates, the organiser and any speakers
 * 🗺️ **Sitemap** of the events still worth visiting; every month, week, day and filter address is `noindex, follow`
@@ -104,20 +153,22 @@ Nothing is written until you have read the plan: how many events would be added,
 * 🚪 **Venues with real access details** — step-free entry, accessible toilet, hearing loop, accessible parking, quiet space — plus **"Getting here"** for buses, parking and which door
 * 🚩 **Rooms inside venues** — two events in different rooms at the same time are not flagged as a clash
 * 🗺️ **Venue maps, three ways** — ask the visitor first, a still picture served from your own site, or written directions
-* 👤 **Organisers** with contact links, and **speakers** with photo, role, bio and website
+* 👤 **Organisers** with a logo, a few words about them and contact links, and **speakers** with photo, role, bio and website
 * 🎭 **Programmes** — group events into a festival, course or season, with a public page per programme
 * ⚠️ **Clash warnings, never blocks** — the venue, the room and the speaker are checked, and you are told, not stopped
 
 = 🖥️ The dashboard =
 
-* 🏠 **Home** — what is on today, the next seven days, your accessibility score, and the events that need a look
+* 🏠 **Home** — the dates taking bookings and how full they are, what is on today, the next seven days, your accessibility score, and the events that need a look
 * 🗺️ **Planner** — a month board, a **week board with an hour grid**, and a **by-room board**. Drag to another day, time or room, pull the lower edge to change the length, or use the keyboard. Everything has Undo
-* 📋 **Events table** — bulk actions, a column chooser, and **saved views** that remember a tab, a search and your columns
+* 📋 **Events table** — bulk actions, a column chooser, a Booked column, and **saved views** that remember a tab, a search and your columns
+* 🗂️ **The event drawer in four tabs** — General, Place, Details and Bookings, with one Save for all of them, and a problem on another tab is never hidden
+* ⌨️ **Command palette** — Ctrl or Cmd + K to start an event, go to any screen, or find an event by name
 * 🌗 **Light, dark, or match your system**, with a setup guide beside the New event button
 
 = ⚡ Performance, measured =
 
-Figures from a test site holding **10,000 events and 216,528 dates**: **3.5 KB** of script on a calendar page and none at all elsewhere, a **month view in about 140 ms**, and no jQuery.
+Figures from a test site holding **10,000 events and 216,528 dates**: about **6 KB** of the plugin's own script on a calendar or event page (compressed, alongside WordPress's own Interactivity API) and none at all elsewhere, a **month view in about 140 ms**, and no jQuery.
 
 == What you can run with it ==
 
@@ -173,9 +224,21 @@ Yes — move it, skip it, end the series before it, or split the series and chan
 
 Yes, two ways. Export a calendar file (`.ics`) from it and Import will read it — that works for any plugin that can export one. If you are coming from **The Events Calendar**, there is a dedicated migration that brings events, venues and organisers across, keeps your old links working with 301 redirects, and can be undone completely. Their content is never modified.
 
+= 🎟️ Can people book a place? =
+
+Yes, free places, with no account. Switch on **Take registrations** in the event's Bookings tab and set the places per date. People get a confirmation email with a calendar file and a link to cancel, a reminder the day before, and a link to manage their booking at any time. You see everyone in **Who is coming**, with a CSV, a printable door list and check-in on a phone.
+
+= 💳 Can I sell tickets? =
+
+Not in this plugin: places here are free. Paid tickets are planned for the separate Pro add-on, and nothing in this plugin stops working without it.
+
+= 🔐 What is stored about the people who book, and can it be removed? =
+
+Their name, their email address, the places booked and anything they write in the access field, kept in a table of the plugin's own. None of it is sent anywhere else. Bookings are included in WordPress's own **Export Personal Data** and **Erase Personal Data** tools, under Tools in the dashboard.
+
 = 📤 Can visitors add an event to their own calendar? =
 
-Yes. Every event page has an "Add to Google Calendar" link and an `.ics` download. The calendar itself has a Subscribe link that opens in Google Calendar, Outlook or Apple Calendar and keeps whatever filters are in use, and you can publish a feed for a single category or venue.
+Yes. Every event page has an "Add to Google Calendar" link and an `.ics` download. The calendar itself has a Subscribe link that opens in Google Calendar, Outlook or Apple Calendar and keeps whatever filters are in use, and you can publish a feed for a single category, venue or organiser.
 
 = 🧩 Does it work without the block editor? =
 
@@ -191,7 +254,7 @@ By default it takes its colours from your theme and paints nothing of its own. I
 
 = ⚡ Will it slow my site down? =
 
-The front-end script is 3.5 KB over the wire and only loads on pages that show a calendar. On a test site with 10,000 events a month view renders in about 140 ms. There is no jQuery.
+The plugin's own front-end script is about 6 KB over the wire, and it only loads on pages that show a calendar, an event or a booking form. On a test site with 10,000 events a month view renders in about 140 ms. There is no jQuery.
 
 = 🔑 Is anything locked behind a licence? =
 
@@ -213,11 +276,18 @@ Post in the [WordPress.org support forum](https://wordpress.org/support/plugin/r
 
 * `rayec_loaded` — add-ons boot here
 * `rayec_event_saved( $id )` — after an event is saved and its dates rebuilt
+* `rayec_occurrences_rebuilt( $id, $count )` and `rayec_event_deleted( $id )` — keep anything tied to an event's dates in step
+* `rayec_import_sources` and the JavaScript `rayec.importSources` — add your own place to import events from
 * `rayec_event_data( $data, $post )` — change what an event looks like everywhere
 * `rayec_guard_rules( $rules, $event )` — switch Accessibility Guard rules off
 * `rayec_guard_issues( $issues, $event )` — add your own checks
 * `rayec_register_rest( $namespace )` — add your own endpoints
 * `rayec_admin_config( $config )` and the JavaScript `rayec.screens` registry — add your own dashboard screens
+* `rayec_registration_fields`, `rayec_registration_validate` and `rayec_registration_data` — add your own questions to the booking form
+* `rayec_registration_status_changed( $id, $status, $old )` — after a booking is confirmed, cancelled or marked as arrived
+* `rayec_registration_arrivals( $id, $here, $before, $places )` — when the number of a booking's places at the door changes
+* `rayec_send_reminder` and `rayec_reminder_hours` — take over or retime the day-before reminder
+* `rayec.drawerPanels` and `rayec.homeCards` (JavaScript) — add panels to the event drawer and cards to the home screen
 
 Connection points are documented in `includes/class-extensions.php`. The plugin contains **no locked code** — nothing is disabled waiting for a licence key.
 
@@ -243,6 +313,8 @@ This plugin contacts two kinds of outside service, and only when someone on your
 
 **Venue map (visitors).** On an event page the map is not loaded with the page. In the default "ask first" mode it is loaded from openstreetmap.org only after the visitor presses "Show map", at which point the visitor's browser contacts OpenStreetMap, which receives their IP address and the map area requested. In "still picture" mode your own server fetches the map tiles once, stitches them into an image and serves it from your site, so the visitor's browser never contacts OpenStreetMap at all. In "no map" mode nothing is requested.
 
+**Directions (visitors).** Under "Getting there" on an event page, the Walk, Cycle, Public transport and Drive buttons are ordinary links, and nothing is requested when the page loads. When a visitor presses one, their browser opens the directions service chosen in Settings, with the venue's address or coordinates as the destination: Google Maps by default ([terms](https://policies.google.com/terms), [privacy policy](https://policies.google.com/privacy)), Apple Maps ([privacy policy](https://www.apple.com/legal/privacy/)) or OpenStreetMap. That service receives what any visit to it carries, such as the visitor's IP address.
+
 The address lookup and the maps are provided by the OpenStreetMap Foundation: [terms of use](https://osmfoundation.org/wiki/Terms_of_Use), [privacy policy](https://osmfoundation.org/wiki/Privacy_Policy), [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/).
 
 == Screenshots ==
@@ -259,6 +331,21 @@ The address lookup and the maps are provided by the OpenStreetMap Foundation: [t
 10. Mini calendar, upcoming events and countdown blocks on a page.
 
 == Changelog ==
+
+= 1.1.0 =
+* 🎟️ **Free event registration** — places per date, a booking card in three looks that books without a page load and works without JavaScript, opening and closing times, access requirements, names for each guest, a plain-text confirmation with a calendar file, and cancelling by link.
+* 📚 **Courses** — book every date of a series in one booking, or one date at a time. All or nothing.
+* 🙋 **Manage my booking and My bookings** — a link by email that works for 24 hours, no account, and a block and shortcode listing every place someone holds on the site.
+* 📅 **Add to calendar after booking** — the booking page and My bookings offer a calendar file of the dates booked, so a lost confirmation email is no loss.
+* ⏰ **A reminder the day before**, on by default for every event that takes bookings; switch it off in the event's Bookings tab.
+* 📣 **Live event status** — everyone booked on a coming date is emailed when an event is cancelled, postponed, moved online or put back, and bookings follow a date that moves.
+* 🚪 **Who is coming** — add someone by hand, email the people booked, a CSV, a printable door list, and check-in by name on a phone, opened from a QR code, including part of a booking ("2 of 3 here").
+* 📊 **Booking now** on the dashboard's home screen, and the next date's figures at the top of each event's Bookings tab.
+* 📄 **The event page** — Good to know, directions by travel mode, access at the event itself, About the organiser, and More events like this.
+* 🏷️ **Organisers** get a logo, a few words about them, and a calendar feed of their own events.
+* 🧩 **Two new blocks**, Event registration and My bookings, and style settings on every block.
+* 🗂️ **The event drawer in tabs**, a command palette (Ctrl or Cmd + K), and a Booked column in the Events table.
+* 🔧 **Fixed** — the countdown shortcode ignored its event, and the calendar's subscribe link dropped an organiser filter.
 
 = 1.0.0 =
 * 📅 **Calendar views** — month, week, day and list, each responsive, keyboard-navigable and usable with JavaScript switched off. Switching view, month or filter happens in place without a page reload.
@@ -283,6 +370,8 @@ The address lookup and the maps are provided by the OpenStreetMap Foundation: [t
 == Credits ==
 
 Map tiles and address lookup are provided by the [OpenStreetMap Foundation](https://osmfoundation.org/) and its contributors, and are used only as described under **External services**.
+
+QR codes in the dashboard are drawn on your own site with [QR Code Generator for JavaScript](https://github.com/kazuhikoarase/qrcode-generator) by Kazuhiko Arase, under the MIT licence. QR Code is a registered trademark of DENSO WAVE INCORPORATED.
 
 == More free plugins by the same developer ==
 

@@ -4,7 +4,10 @@ import { __ } from '@wordpress/i18n';
 
 /** How long before each date registration closes, in minutes. */
 const CLOSE = [
-	{ value: '0', label: __( 'When the event starts', 'rayetun-events-calendar' ) },
+	{
+		value: '0',
+		label: __( 'When the event starts', 'rayetun-events-calendar' ),
+	},
 	{ value: '60', label: __( '1 hour before', 'rayetun-events-calendar' ) },
 	{ value: '120', label: __( '2 hours before', 'rayetun-events-calendar' ) },
 	{ value: '1440', label: __( '1 day before', 'rayetun-events-calendar' ) },
@@ -34,7 +37,10 @@ export default function RegistrationTiming( { rsvp, repeats, onChange } ) {
 				<SelectControl
 					__next40pxDefaultSize
 					__nextHasNoMarginBottom
-					label={ __( 'Registration opens', 'rayetun-events-calendar' ) }
+					label={ __(
+						'Registration opens',
+						'rayetun-events-calendar'
+					) }
 					value={ at ? 'at' : 'now' }
 					options={ [
 						{
@@ -65,10 +71,7 @@ export default function RegistrationTiming( { rsvp, repeats, onChange } ) {
 						__nextHasNoMarginBottom
 						className="rayec-rsvp-settings__opens"
 						type="datetime-local"
-						label={ __(
-							'Opens on',
-							'rayetun-events-calendar'
-						) }
+						label={ __( 'Opens on', 'rayetun-events-calendar' ) }
 						help={ __(
 							'In the event’s own time zone. Until then the event page says when booking opens.',
 							'rayetun-events-calendar'

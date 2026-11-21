@@ -90,7 +90,10 @@ export default function CommandPalette( { screens, onClose, onSetup } ) {
 		...screens.map( ( screen ) => ( {
 			id: `go${ screen.path.replace( /\//g, '-' ) }`,
 			/* translators: %s: name of a dashboard screen, such as "Planner". */
-			label: sprintf( __( 'Go to %s', 'rayetun-events-calendar' ), screen.label ),
+			label: sprintf(
+				__( 'Go to %s', 'rayetun-events-calendar' ),
+				screen.label
+			),
 			icon: screen.icon,
 			run: () => go( screen.path ),
 		} ) ),
@@ -249,7 +252,9 @@ export default function CommandPalette( { screens, onClose, onSetup } ) {
 						className={ `rayec-palette__item${
 							index === active ? ' is-active' : ''
 						}` }
-						onMouseMove={ () => index !== active && setActive( index ) }
+						onMouseMove={ () =>
+							index !== active && setActive( index )
+						}
 						onClick={ () => run( item ) }
 					>
 						<Icon name={ item.icon || 'more' } size={ 16 } />

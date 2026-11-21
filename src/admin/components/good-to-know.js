@@ -57,7 +57,10 @@ export default function GoodToKnow( {
 					options={ [
 						{
 							value: '',
-							label: __( 'Not stated', 'rayetun-events-calendar' ),
+							label: __(
+								'Not stated',
+								'rayetun-events-calendar'
+							),
 						},
 						...ages,
 					] }

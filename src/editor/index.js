@@ -19,7 +19,7 @@ import { __, sprintf } from '@wordpress/i18n';
 
 import './editor.css';
 import { api, config, today, addDays, parseRule, buildRule } from '../admin/lib';
-import { DateTimeField, RepeatFields } from '../admin/components/event-drawer';
+import { DateTimeField, RepeatFields } from '../admin/components/drawer-fields';
 import GoodToKnow from '../admin/components/good-to-know';
 
 const POST_TYPE = 'rayec_event';

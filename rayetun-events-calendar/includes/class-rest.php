@@ -124,6 +124,7 @@ class Rest {
 			array( '/events', WP_REST_Server::READABLE, 'list_events', $edit ),
 			array( '/events', WP_REST_Server::CREATABLE, 'save_event', $edit ),
 			array( '/events/(?P<id>\d+)', WP_REST_Server::READABLE, 'get_event', $edit, $id_arg ),
+			array( '/drawer', WP_REST_Server::READABLE, 'drawer', $edit, array( 'event' => $id_arg['id'] ) ),
 			array( '/events/(?P<id>\d+)', WP_REST_Server::EDITABLE, 'save_event', $edit, $id_arg ),
 			array( '/events/(?P<id>\d+)', WP_REST_Server::DELETABLE, 'trash_event', $edit, $id_arg ),
 			array( '/events/(?P<id>\d+)/restore', WP_REST_Server::CREATABLE, 'restore_event', $edit, $id_arg ),
@@ -136,6 +137,7 @@ class Rest {
 			array( '/events/(?P<id>\d+)/registrations', WP_REST_Server::READABLE, 'list_registrations', $edit, $id_arg ),
 			array( '/events/(?P<id>\d+)/registrations', WP_REST_Server::CREATABLE, 'add_registration', $edit, $id_arg ),
 			array( '/registrations/(?P<id>\d+)', WP_REST_Server::EDITABLE, 'update_registration', $edit, $id_arg ),
+			array( '/registrations/(?P<id>\d+)/arrived', WP_REST_Server::CREATABLE, 'mark_arrived', $edit, $id_arg ),
 			array( '/events/(?P<id>\d+)/message', WP_REST_Server::CREATABLE, 'message_registrants', $edit, $id_arg ),
 			array( '/guard', WP_REST_Server::CREATABLE, 'guard_check', $edit ),
 			array( '/categories/(?P<id>\d+)', WP_REST_Server::EDITABLE, 'save_category', $manage, $id_arg ),
@@ -181,6 +183,7 @@ class Rest {
 			array( '/sample-data', WP_REST_Server::CREATABLE, 'add_sample_data', $manage ),
 			array( '/sample-data', WP_REST_Server::DELETABLE, 'remove_sample_data', $manage ),
 			array( '/calendar-page', WP_REST_Server::CREATABLE, 'create_calendar_page', $manage ),
+			array( '/my-bookings-page', WP_REST_Server::CREATABLE, 'create_my_bookings_page', $manage ),
 		);
 
 		foreach ( $routes as $route ) {
@@ -788,6 +791,7 @@ class Rest {
 			),
 			'today'       => $today_views,
 			'week'        => $week_views,
+			'bookings'    => Overview::coming(),
 			'a11y'        => array(
 				'score'   => $checked ? (int) round( $total / $checked ) : null,
 				'checked' => $checked,
@@ -802,6 +806,7 @@ class Rest {
 			),
 			'calendar'    => self::calendar_page_id() ? get_permalink( self::calendar_page_id() ) : get_post_type_archive_link( Post_Types::EVENT ),
 			'has_samples' => (bool) self::sample_ids(),
+			'my_bookings' => My_Bookings::page_url(),
 		);
 	}
 
@@ -908,6 +913,47 @@ class Rest {
 	}
 
 	/**
+	 * Everything the event drawer needs to open, in one request.
+	 *
+	 * The drawer used to ask for the event and five lists separately. Each
+	 * request starts WordPress again, so on a slow host the drawer stood
+	 * empty for seconds. Each part still goes through its own route, so its
+	 * permission check and any add-on filters apply exactly as before.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return array<string, mixed>
+	 */
+	public static function drawer( WP_REST_Request $request ): array {
+		$parts = array(
+			'venues'     => '/venues',
+			'speakers'   => '/speakers',
+			'programs'   => '/programs',
+			'categories' => '/categories',
+			'organizers' => '/organizers',
+		);
+
+		$id = (int) $request['event'];
+		if ( $id ) {
+			$parts['event']         = '/events/' . $id;
+			$parts['registrations'] = '/events/' . $id . '/registrations';
+		}
+
+		$server = rest_get_server();
+		$out    = array();
+		foreach ( $parts as $key => $path ) {
+			$response = rest_do_request( new WP_REST_Request( 'GET', '/' . self::NS . $path ) );
+			$data     = $server->response_to_data( $response, false );
+			if ( $response->is_error() ) {
+				// The drawer shows the event's error; a missing list is just empty.
+				$out[ $key . '_error' ] = $data['message'] ?? __( 'Something went wrong.', 'rayetun-events-calendar' );
+				$data                   = null;
+			}
+			$out[ $key ] = $data;
+		}
+		return $out;
+	}
+
+	/**
 	 * Everyone registered for an event, with each date's places.
 	 *
 	 * Lists the next dates of the series even when nobody has registered for
@@ -945,10 +991,18 @@ class Rest {
 				'start'    => $start,
 				'label'    => Registrations::when( $event, $start ),
 				'taken'    => $taken[ $start ] ?? 0,
-				'upcoming' => $local && $local > $now,
+				// A date under way is still current: that is when people are
+				// checked in and added at the door, so it must not fold away
+				// with the past ones the moment it starts.
+				'upcoming' => ( $local && $local > $now ) || null !== Registrations::current_date( (int) $event['id'], $start ),
 			);
 		}
 		ksort( $dates );
+		foreach ( $dates as $start => $date ) {
+			$dates[ $start ]['check_in'] = Check_In::is_open( $event, (string) $start ) ? Check_In::url( (int) $event['id'], (string) $start ) : '';
+			// For the overview at the top of the Bookings tab.
+			$dates[ $start ]['days'] = $date['upcoming'] ? Overview::days_to_go( $event, (string) $start ) : null;
+		}
 
 		return array(
 			'title'         => $event['title'],
@@ -1020,6 +1074,24 @@ class Rest {
 	}
 
 	/**
+	 * Check someone in, or undo it. Nobody is emailed.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return array<string, mixed>|WP_Error
+	 */
+	public static function mark_arrived( WP_REST_Request $request ) {
+		$row = Registrations::get( (int) $request['id'] );
+		if ( ! $row || ! current_user_can( 'edit_post', (int) $row->event_id ) ) {
+			return new WP_Error( 'rayec_not_found', __( 'That registration no longer exists.', 'rayetun-events-calendar' ), array( 'status' => 404 ) );
+		}
+		// "places" says how many of the booking are here; "arrived" is all or none.
+		$result = $request->has_param( 'places' )
+			? Check_In::mark_places( (int) $row->id, absint( $request->get_param( 'places' ) ) )
+			: Check_In::mark( (int) $row->id, rest_sanitize_boolean( $request->get_param( 'arrived' ) ) );
+		return is_wp_error( $result ) ? $result : self::registration_view( $result );
+	}
+
+	/**
 	 * Add someone by hand: a person who phoned, called in, or cannot use the
 	 * form. The organiser may add them outside the booking times, without an
 	 * email address, and past the limit when they say so.
@@ -1084,6 +1156,10 @@ class Rest {
 			'access'  => (string) $row->access_request,
 			'guests'  => Registrations::guests( $row ),
 			'by_hand' => is_array( $data ) && ! empty( $data['added_by'] ),
+			'arrived' => Check_In::arrived_time( $row ),
+			'here'    => Check_In::arrived_places( $row ),
+			'remind'  => Reminders::reminded_time( $row ),
+			'course'  => '' !== Courses::key_of( $row ),
 			'data'    => is_array( $data ) ? $data : array(),
 			'created' => get_date_from_gmt( (string) $row->created_utc, (string) get_option( 'date_format', 'F j, Y' ) . ' ' . Plugin::time_format() ),
 		);
@@ -1820,6 +1896,11 @@ class Rest {
 		$params = (array) $request->get_json_params();
 		$url    = trim( (string) ( $params['url'] ?? '' ) );
 		$text   = (string) ( $params['text'] ?? '' );
+		$from   = sanitize_key( (string) ( $params['from'] ?? '' ) );
+
+		if ( '' !== $from ) {
+			return self::import_from_source( $from, $params );
+		}
 
 		if ( '' !== $url ) {
 			$text = Import::fetch( $url );
@@ -1879,6 +1960,73 @@ class Rest {
 		return array(
 			'format' => 'ics',
 			'source' => $url,
+			'items'  => $items,
+			'counts' => $plan['counts'],
+			'rows'   => $plan['rows'],
+		);
+	}
+
+	/**
+	 * Import sources added by add-ons, keyed by a short name.
+	 *
+	 * @return array<string, array{label: string, read: callable}>
+	 */
+	public static function import_sources(): array {
+		/**
+		 * Filters the import sources add-ons provide, beside the free plugin's
+		 * own calendar address, file and paste.
+		 *
+		 * Each is `'key' => array( 'label' => '', 'read' => callable )`. The
+		 * callable is given the request's parameters and returns either a
+		 * WP_Error or `array( 'items' => array, 'source' => string )`: the
+		 * events in the importer's shape (uid, title, description, start, end,
+		 * all_day, timezone, rrule, exdates, location, url, categories,
+		 * status) and a name for where they came from, which keeps a second
+		 * import from adding them twice. Show the source on the Import screen
+		 * with the JavaScript filter `rayec.importSources`.
+		 *
+		 * @param array<string, array<string, mixed>> $sources Sources.
+		 */
+		$sources = apply_filters( 'rayec_import_sources', array() );
+		$out     = array();
+		foreach ( is_array( $sources ) ? $sources : array() as $key => $source ) {
+			if ( is_array( $source ) && isset( $source['read'] ) && is_callable( $source['read'] ) ) {
+				$out[ sanitize_key( (string) $key ) ] = array(
+					'label' => (string) ( $source['label'] ?? $key ),
+					'read'  => $source['read'],
+				);
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Read events from an add-on's source and say what importing them would
+	 * do, the same way as a calendar file. Nothing is written.
+	 *
+	 * @param string               $from   Source key.
+	 * @param array<string, mixed> $params Request parameters.
+	 * @return array<string, mixed>|WP_Error
+	 */
+	private static function import_from_source( string $from, array $params ) {
+		$sources = self::import_sources();
+		if ( ! isset( $sources[ $from ] ) ) {
+			return new WP_Error( 'rayec_no_source', __( 'That import source is not available. The add-on that provides it may be switched off.', 'rayetun-events-calendar' ), array( 'status' => 400 ) );
+		}
+		$result = call_user_func( $sources[ $from ]['read'], $params );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		$result = is_array( $result ) ? $result : array();
+		$items  = array_slice( array_map( array( __CLASS__, 'import_item' ), (array) ( $result['items'] ?? array() ) ), 0, Import::MAX_EVENTS );
+		// Kept apart from calendar addresses, so a source's IDs only match its own events.
+		$source = $from . ':' . sanitize_text_field( (string) ( $result['source'] ?? '' ) );
+		$plan   = Import::plan( $items, array( 'source' => $source ) );
+
+		return array(
+			'format' => 'source',
+			'from'   => $from,
+			'source' => $source,
 			'items'  => $items,
 			'counts' => $plan['counts'],
 			'rows'   => $plan['rows'],
@@ -2069,6 +2217,15 @@ class Rest {
 	public static function migrate_undo( WP_REST_Request $request ) {
 		$params = (array) $request->get_json_params();
 		return Migrate::rollback( (string) ( $params['confirm'] ?? '' ) );
+	}
+
+	/**
+	 * Create a page with the My bookings block.
+	 *
+	 * @return array<string, mixed>|WP_Error
+	 */
+	public static function create_my_bookings_page() {
+		return My_Bookings::create_page();
 	}
 
 	/**

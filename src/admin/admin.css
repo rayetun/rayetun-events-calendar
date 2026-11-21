@@ -31,7 +31,8 @@ body.rayec-app-screen {
 
 	--rayec-radius: 16px;
 	--rayec-radius-sm: 10px;
-	--rayec-shadow: 0 1px 2px rgba(16, 35, 31, 0.04), 0 1px 3px rgba(16, 35, 31, 0.06);
+	--rayec-shadow: 0 1px 2px rgba(16, 35, 31, 0.04),
+		0 1px 3px rgba(16, 35, 31, 0.06);
 
 	--wp-admin-theme-color: var(--rayec-primary);
 	--wp-admin-theme-color--rgb: 15, 118, 110;
@@ -134,7 +135,8 @@ body.rayec-app-screen {
 
 .rayec-admin {
 	color: var(--rayec-text);
-	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto,
+		sans-serif;
 	font-size: 14px;
 }
 
@@ -617,6 +619,7 @@ body.rayec-app-screen {
 	color: var(--rayec-amber-text);
 }
 
+.rayec-badge--good,
 .rayec-pill.is-good {
 	background: var(--rayec-good-bg);
 	color: var(--rayec-good);
@@ -1405,10 +1408,14 @@ body.rayec-app-screen {
 .rayec-wk__col {
 	position: relative;
 	/* One line per hour, a fainter one on the half hour. */
-	background-image:
-		linear-gradient(var(--rayec-border) 1px, transparent 1px),
-		linear-gradient(color-mix(in srgb, var(--rayec-border) 45%, transparent) 1px, transparent 1px);
-	background-size: 100% 48px, 100% 24px;
+	background-image: linear-gradient(var(--rayec-border) 1px, transparent 1px),
+		linear-gradient(
+			color-mix(in srgb, var(--rayec-border) 45%, transparent) 1px,
+			transparent 1px
+		);
+	background-size:
+		100% 48px,
+		100% 24px;
 	cursor: cell;
 }
 
@@ -1603,6 +1610,146 @@ html:has(body.rayec-app-screen) {
 	gap: 22px;
 }
 
+/*
+ * The drawer's tabs: across the top, and they stay there while the panel
+ * scrolls. They sit just under the title bar, which stays put as well.
+ */
+/* The modal pads its content 4px at the top, and a sticky bar stops that far
+   below the title bar, leaving a strip the content scrolls through. The tab
+   bar is the first thing in the drawer, so it needs no space above it. */
+.rayec-drawer .components-modal__content {
+	padding-top: 0;
+}
+
+.rayec-dtabs {
+	position: sticky;
+	top: 0;
+	z-index: 5;
+	display: flex;
+	gap: 4px;
+	margin: 0 -24px;
+	padding: 0 24px;
+	overflow-x: auto;
+	border-bottom: 1px solid var(--rayec-border);
+	background: var(--rayec-surface);
+	scrollbar-width: none;
+}
+
+.rayec-dtabs__tab {
+	position: relative;
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	gap: 6px;
+	min-height: 44px;
+	margin: 0;
+	padding: 0 12px;
+	border: 0;
+	border-bottom: 3px solid transparent;
+	background: transparent;
+	color: var(--rayec-muted);
+	font: inherit;
+	font-size: 14px;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.rayec-dtabs__tab:hover {
+	color: var(--rayec-text);
+}
+
+.rayec-dtabs__tab.is-active {
+	border-bottom-color: var(--rayec-primary);
+	color: var(--rayec-text);
+}
+
+.rayec-dtabs__tab:focus-visible {
+	outline: 2px solid var(--rayec-primary);
+	outline-offset: -2px;
+	border-radius: 4px;
+}
+
+.rayec-dtabs__count {
+	min-width: 20px;
+	padding: 1px 7px;
+	border-radius: 999px;
+	background: var(--rayec-tint);
+	color: var(--rayec-text);
+	font-size: 12px;
+	line-height: 18px;
+	text-align: center;
+}
+
+.rayec-dtabs__mark {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--rayec-amber);
+}
+
+.rayec-dtabs__mark.is-problem {
+	background: var(--rayec-danger);
+}
+
+.rayec-tabpanel {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+}
+
+.rayec-tabpanel[hidden] {
+	display: none;
+}
+
+/* What stops the event saving, each a link to the field. */
+.rayec-problems {
+	padding: 12px 16px;
+	border: 1px solid var(--rayec-danger);
+	border-left-width: 4px;
+	border-radius: var(--rayec-radius-sm);
+	background: var(--rayec-canvas);
+}
+
+.rayec-problems__title {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0 0 6px;
+	color: var(--rayec-text);
+	font-weight: 700;
+}
+
+.rayec-problems ul {
+	margin: 0;
+	padding-left: 22px;
+	list-style: disc;
+}
+
+.rayec-problems .components-button.is-link {
+	color: var(--rayec-danger);
+	text-align: left;
+}
+
+/* The double-booking warning, shortened on General, where it points to Place. */
+.rayec-warn--inline {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin: 0;
+}
+
+/* Save stays in reach at the foot of the drawer, whichever tab is open. */
+.rayec-drawer .rayec-form__foot {
+	position: sticky;
+	/* Down over the drawer's bottom padding, so nothing shows beneath it. */
+	bottom: -24px;
+	z-index: 5;
+	margin: 0 -24px -24px;
+	padding: 14px 24px 40px;
+	background: var(--rayec-surface);
+}
+
 .rayec-form__row {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
@@ -1694,7 +1841,8 @@ input.rayec-input--num {
 .rayec-nl {
 	position: relative;
 	padding: 16px;
-	border: 1px solid color-mix(in srgb, var(--rayec-primary) 35%, var(--rayec-border));
+	border: 1px solid
+		color-mix(in srgb, var(--rayec-primary) 35%, var(--rayec-border));
 	border-radius: var(--rayec-radius-sm);
 	background: var(--rayec-tint);
 }
@@ -1827,34 +1975,56 @@ input.rayec-input--num {
  * Menus open in a popover outside the app, where WordPress paints them white.
  * Give them the app's surface and text so they stay readable in the dark theme.
  */
-body.rayec-app-screen .components-popover:not(.rayec-peek) .components-popover__content {
+body.rayec-app-screen
+	.components-popover:not(.rayec-peek)
+	.components-popover__content {
 	border: 1px solid var(--rayec-border);
 	border-radius: 10px;
 	background: var(--rayec-surface);
 	color: var(--rayec-text);
-	box-shadow: 0 14px 34px rgba(0, 0, 0, 0.25), 0 2px 6px rgba(0, 0, 0, 0.12);
+	box-shadow:
+		0 14px 34px rgba(0, 0, 0, 0.25),
+		0 2px 6px rgba(0, 0, 0, 0.12);
 	outline: none;
 }
 
 body.rayec-app-screen .components-popover .components-menu-item__button,
-body.rayec-app-screen .components-popover .components-menu-item__button .components-menu-item__item,
+body.rayec-app-screen
+	.components-popover
+	.components-menu-item__button
+	.components-menu-item__item,
 body.rayec-app-screen .components-popover .components-menu-item__button svg {
 	color: var(--rayec-text);
 }
 
-body.rayec-app-screen .components-popover .components-menu-item__button:hover:not(:disabled),
-body.rayec-app-screen .components-popover .components-menu-item__button:focus-visible {
+body.rayec-app-screen
+	.components-popover
+	.components-menu-item__button:hover:not(:disabled),
+body.rayec-app-screen
+	.components-popover
+	.components-menu-item__button:focus-visible {
 	background: var(--rayec-tint);
 	color: var(--rayec-primary);
 }
 
-body.rayec-app-screen .components-popover .components-menu-item__button:hover:not(:disabled) .components-menu-item__item,
-body.rayec-app-screen .components-popover .components-menu-item__button:hover:not(:disabled) svg {
+body.rayec-app-screen
+	.components-popover
+	.components-menu-item__button:hover:not(:disabled)
+	.components-menu-item__item,
+body.rayec-app-screen
+	.components-popover
+	.components-menu-item__button:hover:not(:disabled)
+	svg {
 	color: var(--rayec-primary);
 }
 
-body.rayec-app-screen .components-popover .components-menu-item__button.is-destructive,
-body.rayec-app-screen .components-popover .components-menu-item__button.is-destructive .components-menu-item__item {
+body.rayec-app-screen
+	.components-popover
+	.components-menu-item__button.is-destructive,
+body.rayec-app-screen
+	.components-popover
+	.components-menu-item__button.is-destructive
+	.components-menu-item__item {
 	color: var(--rayec-danger);
 }
 
@@ -1862,7 +2032,10 @@ body.rayec-app-screen .components-popover .components-menu-group__label {
 	color: var(--rayec-muted);
 }
 
-body.rayec-app-screen .components-popover .components-menu-group + .components-menu-group {
+body.rayec-app-screen
+	.components-popover
+	.components-menu-group
+	+ .components-menu-group {
 	border-top-color: var(--rayec-border);
 }
 
@@ -2083,7 +2256,9 @@ body.rayec-app-screen .components-popover .components-menu-group + .components-m
 	border-radius: 14px;
 	background: var(--rayec-surface);
 	color: var(--rayec-text);
-	box-shadow: 0 14px 34px rgba(0, 0, 0, 0.2), 0 2px 6px rgba(0, 0, 0, 0.1);
+	box-shadow:
+		0 14px 34px rgba(0, 0, 0, 0.2),
+		0 2px 6px rgba(0, 0, 0, 0.1);
 	outline: none;
 	overflow: hidden;
 }
@@ -2421,6 +2596,7 @@ body.rayec-app-screen .components-popover .components-menu-group + .components-m
 @media (forced-colors: active) {
 	.rayec-side a.is-active,
 	.rayec-tabs button.is-active,
+	.rayec-dtabs__tab.is-active,
 	.rayec-days label.is-on {
 		outline: 2px solid Highlight;
 	}
@@ -2553,7 +2729,7 @@ p.rayec-import__note {
 	background-color: rgba(10, 20, 24, 0.5);
 }
 
-@supports ( backdrop-filter: blur( 1px ) ) or ( -webkit-backdrop-filter: blur( 1px ) ) {
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
 	.rayec-setup-over.components-modal__screen-overlay {
 		background-color: rgba(10, 20, 24, 0.35);
 		-webkit-backdrop-filter: blur(7px) saturate(118%);
@@ -2561,7 +2737,7 @@ p.rayec-import__note {
 	}
 }
 
-@media ( forced-colors: active ) {
+@media (forced-colors: active) {
 	.rayec-setup-over.components-modal__screen-overlay {
 		-webkit-backdrop-filter: none;
 		backdrop-filter: none;
@@ -2886,6 +3062,11 @@ p.rayec-import__note {
 	font-weight: 600;
 }
 
+/* The date on the left; its links and counts gathered on the right. */
+.rayec-attendees__when > span:first-child {
+	margin-right: auto;
+}
+
 .rayec-attendees__list {
 	display: flex;
 	flex-direction: column;
@@ -2956,7 +3137,6 @@ p.rayec-import__note {
 	color: var(--rayec-muted);
 	text-decoration: line-through;
 }
-
 
 /* The command palette: Ctrl or Cmd + K. */
 .rayec-top__kbd {
@@ -3060,4 +3240,359 @@ p.rayec-import__note {
 	.rayec-palette__item.is-active {
 		outline: 2px solid Highlight;
 	}
+}
+
+/* Booking overview: on the home screen, a card for each of the next dates
+   taking bookings; in the drawer, the next date's figures. Numbers first,
+   a plain bar, and the same said in words. */
+.rayec-ov-list {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	gap: 16px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.rayec-ov {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	border: 1px solid var(--rayec-border);
+	border-radius: var(--rayec-radius-sm);
+	background: var(--rayec-surface);
+	overflow: hidden;
+	transition:
+		border-color 0.15s ease,
+		box-shadow 0.15s ease;
+}
+
+/* One or two cards stretch to fill the row, but no further than this. */
+.rayec-ov-list .rayec-ov {
+	max-width: 420px;
+}
+
+.rayec-ov-list .rayec-ov:hover {
+	border-color: var(--rayec-primary);
+	box-shadow: var(--rayec-shadow);
+}
+
+.rayec-ov__media {
+	position: relative;
+	aspect-ratio: 2 / 1;
+	background: radial-gradient(
+			circle at 85% 20%,
+			color-mix(
+				in srgb,
+				var(--rayec-ov-color, var(--rayec-primary)) 22%,
+				transparent
+			),
+			transparent 60%
+		),
+		color-mix(
+			in srgb,
+			var(--rayec-ov-color, var(--rayec-primary)) 12%,
+			var(--rayec-surface)
+		);
+}
+
+.rayec-ov__media img {
+	position: absolute;
+	inset: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+/* The date as a small calendar tile in the corner, as on the event pages. */
+.rayec-ov__tile {
+	position: absolute;
+	top: 12px;
+	left: 12px;
+	display: grid;
+	min-width: 44px;
+	padding: 5px 8px 6px;
+	border-radius: 10px;
+	background: var(--rayec-surface);
+	box-shadow: 0 1px 3px rgba(16, 35, 31, 0.18);
+	color: var(--rayec-text);
+	line-height: 1;
+	text-align: center;
+}
+
+.rayec-ov__month {
+	color: var(--rayec-danger);
+	font-size: 10.5px;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+.rayec-ov__day {
+	margin-top: 3px;
+	font-size: 20px;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+
+.rayec-ov__body {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	padding: 14px 16px 16px;
+}
+
+.rayec-ov__title {
+	margin: 0;
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.35;
+}
+
+/* The title is the card's one control; it stretches over the whole card. */
+.rayec-ov__title button {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--rayec-text);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.rayec-ov__title button::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+}
+
+.rayec-ov__title button:focus {
+	outline: none;
+	box-shadow: none;
+}
+
+.rayec-ov__title button:focus-visible::after {
+	outline: 2px solid var(--rayec-primary);
+	outline-offset: -2px;
+	border-radius: var(--rayec-radius-sm);
+}
+
+.rayec-ov__when {
+	margin: 3px 0 14px;
+	color: var(--rayec-muted);
+	font-size: 12.5px;
+}
+
+.rayec-ov__figures {
+	margin-top: auto;
+}
+
+.rayec-ov__top {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 12px;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.rayec-ov__count {
+	margin: 0;
+	line-height: 1;
+}
+
+.rayec-ov__num {
+	color: var(--rayec-text);
+	font-size: 30px;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	letter-spacing: -0.02em;
+}
+
+.rayec-ov__of {
+	margin-left: 5px;
+	color: var(--rayec-muted);
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.rayec-ov__days {
+	display: inline-flex;
+	gap: 5px;
+	align-items: center;
+	margin: 0;
+	padding: 3px 9px;
+	border-radius: 999px;
+	background: var(--rayec-canvas);
+	color: var(--rayec-body);
+	font-size: 12px;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.rayec-ov__days.is-soon {
+	background: var(--rayec-fair-bg);
+	color: var(--rayec-amber-text);
+}
+
+.rayec-ov__bar {
+	height: 8px;
+	margin: 12px 0 6px;
+	border-radius: 999px;
+	background: var(--rayec-border);
+	overflow: hidden;
+}
+
+.rayec-ov__fill {
+	display: block;
+	height: 100%;
+	border-radius: 999px;
+	background: var(--rayec-primary);
+}
+
+.rayec-ov__fill.is-full {
+	background: var(--rayec-good);
+}
+
+.rayec-ov__line {
+	margin: 6px 0 0;
+	color: var(--rayec-muted);
+	font-size: 12.5px;
+}
+
+.rayec-ov__bar + .rayec-ov__line {
+	margin-top: 0;
+}
+
+.rayec-ov__line.is-full {
+	color: var(--rayec-good);
+	font-weight: 600;
+}
+
+/* In the drawer: the next date of this event, above its settings. */
+.rayec-ov--drawer {
+	margin-bottom: 20px;
+	padding: 16px;
+	background: var(--rayec-canvas);
+}
+
+.rayec-ov__label {
+	margin: 0 0 12px;
+	color: var(--rayec-muted);
+	font-size: 11.5px;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+.rayec-ov__date {
+	display: block;
+	margin-top: 3px;
+	color: var(--rayec-text);
+	font-size: 14px;
+	letter-spacing: 0;
+	text-transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.rayec-ov {
+		transition: none;
+	}
+}
+
+@media (forced-colors: active) {
+	.rayec-ov__bar {
+		border: 1px solid CanvasText;
+	}
+
+	.rayec-ov__fill {
+		background: CanvasText;
+	}
+
+	.rayec-ov__days {
+		border: 1px solid CanvasText;
+	}
+}
+
+/* On the home screen it spans both columns, above them. */
+.rayec-panel--ov {
+	margin-bottom: 20px;
+}
+
+/* Part of a booking at the door: a step either way, and the count. */
+.rayec-attendee__step {
+	display: inline-flex;
+	gap: 2px;
+	align-items: center;
+}
+
+.rayec-attendee__step .rayec-attendee__stepper {
+	justify-content: center;
+	min-width: 32px;
+	font-size: 16px;
+	font-weight: 600;
+}
+
+.rayec-attendee__tally {
+	min-width: 6em;
+	color: var(--rayec-text);
+	font-size: 12.5px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+}
+
+/* The QR code that opens check-in on a phone. Black on white in either
+   theme: a camera reads dark squares on a light ground. */
+.rayec-attendees__qr.components-button.is-link {
+	font-size: inherit;
+	font-weight: inherit;
+}
+
+.rayec-qr-modal {
+	max-width: 420px;
+}
+
+.rayec-qr-modal__when {
+	margin-top: 0;
+	font-weight: 600;
+}
+
+.rayec-qr-modal__code {
+	display: flex;
+	justify-content: center;
+	margin: 0 0 16px;
+	padding: 12px;
+	border: 1px solid var(--rayec-border, #dcdcde);
+	border-radius: 12px;
+	background: #fff;
+}
+
+.rayec-qr {
+	display: block;
+	max-width: 100%;
+	height: auto;
+}
+
+.rayec-qr-modal__copy {
+	margin-top: 16px;
+}
+
+.rayec-qr-modal__copy label {
+	display: block;
+	margin-bottom: 4px;
+	font-weight: 600;
+}
+
+.rayec-qr-modal__row {
+	display: flex;
+	gap: 8px;
+}
+
+.rayec-qr-modal__row input {
+	flex: 1 1 auto;
+	min-width: 0;
+	min-height: 36px;
 }

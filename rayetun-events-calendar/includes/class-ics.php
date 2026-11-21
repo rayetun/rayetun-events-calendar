@@ -35,15 +35,16 @@ class Ics {
 	 * Feed URL, or a single event's download URL.
 	 *
 	 * @param int                  $event_id Event ID, or 0 for the whole calendar.
-	 * @param array<string, mixed> $filters  Category and venue to narrow it to.
+	 * @param array<string, mixed> $filters  Category, venue and organizer to narrow it to.
 	 * @return string
 	 */
 	public static function feed_url( int $event_id = 0, array $filters = array() ): string {
 		$args = array( 'rayec_ics' => $event_id ? $event_id : 'all' );
 		if ( ! $event_id ) {
 			foreach ( array(
-				'category' => 'rayec_cat',
-				'venue'    => 'rayec_venue',
+				'category'  => 'rayec_cat',
+				'venue'     => 'rayec_venue',
+				'organizer' => 'rayec_org',
 			) as $key => $arg ) {
 				if ( ! empty( $filters[ $key ] ) ) {
 					$args[ $arg ] = (int) $filters[ $key ];
@@ -56,7 +57,7 @@ class Ics {
 	/**
 	 * The same feed as an address a calendar program will offer to subscribe to.
 	 *
-	 * @param array<string, mixed> $filters Category and venue.
+	 * @param array<string, mixed> $filters Category, venue and organizer.
 	 * @return string
 	 */
 	public static function webcal_url( array $filters = array() ): string {
@@ -66,13 +67,13 @@ class Ics {
 	/**
 	 * Links that add this feed to the calendar programs people actually use.
 	 *
-	 * @param array<string, mixed> $filters Category and venue.
+	 * @param array<string, mixed> $filters Category, venue and organizer.
 	 * @return array<string, array{label: string, url: string}>
 	 */
 	public static function subscribe_links( array $filters = array() ): array {
 		$feed   = self::feed_url( 0, $filters );
 		$webcal = self::webcal_url( $filters );
-		$name   = get_bloginfo( 'name' );
+		$name   = self::feed_name( (int) ( $filters['category'] ?? 0 ), (int) ( $filters['venue'] ?? 0 ), (int) ( $filters['organizer'] ?? 0 ) );
 
 		return array(
 			'google'  => array(
@@ -194,6 +195,8 @@ class Ics {
 			$category = isset( $_GET['rayec_cat'] ) ? absint( wp_unslash( $_GET['rayec_cat'] ) ) : 0;
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- public, read-only calendar feed.
 			$venue = isset( $_GET['rayec_venue'] ) ? absint( wp_unslash( $_GET['rayec_venue'] ) ) : 0;
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- public, read-only calendar feed.
+			$organizer = isset( $_GET['rayec_org'] ) ? absint( wp_unslash( $_GET['rayec_org'] ) ) : 0;
 
 			$ids  = get_posts(
 				array(
@@ -203,10 +206,10 @@ class Ics {
 					'posts_per_page' => 500,
 					'fields'         => 'ids',
 					'no_found_rows'  => true,
-					'post__in'       => self::recent_event_ids( $category, $venue ),
+					'post__in'       => self::recent_event_ids( $category, $venue, $organizer ),
 				)
 			);
-			$name = self::feed_name( $category, $venue );
+			$name = self::feed_name( $category, $venue, $organizer );
 			$file = 'events.ics';
 		} else {
 			$id   = absint( $requested );
@@ -254,16 +257,18 @@ class Ics {
 	 *
 	 * @param int $category Category term ID, or 0 for all.
 	 * @param int $venue    Venue ID, or 0 for all.
+	 * @param int $organizer Organizer ID, or 0 for all.
 	 * @return int[]
 	 */
-	private static function recent_event_ids( int $category = 0, int $venue = 0 ): array {
-		if ( $category || $venue ) {
+	private static function recent_event_ids( int $category = 0, int $venue = 0, int $organizer = 0 ): array {
+		if ( $category || $venue || $organizer ) {
 			$rows = Occurrences::query(
 				array(
-					'start'    => gmdate( 'Y-m-d H:i:s', time() - 30 * DAY_IN_SECONDS ),
-					'category' => $category,
-					'venue'    => $venue,
-					'limit'    => 500,
+					'start'     => gmdate( 'Y-m-d H:i:s', time() - 30 * DAY_IN_SECONDS ),
+					'category'  => $category,
+					'venue'     => $venue,
+					'organizer' => $organizer,
+					'limit'     => 500,
 				)
 			);
 			$ids  = array_values( array_unique( array_map( static fn( $row ) => (int) $row->event_id, $rows ) ) );
@@ -282,16 +287,21 @@ class Ics {
 	 *
 	 * @param int $category Category term ID, or 0.
 	 * @param int $venue    Venue ID, or 0.
+	 * @param int $organizer Organizer ID, or 0.
 	 * @return string
 	 */
-	private static function feed_name( int $category, int $venue ): string {
+	private static function feed_name( int $category, int $venue, int $organizer = 0 ): string {
 		$site = get_bloginfo( 'name' );
 		$term = $category ? get_term( $category, Post_Types::CATEGORY ) : null;
 		$name = ( $term && ! is_wp_error( $term ) ) ? $term->name : '';
 		if ( '' === $name && $venue && Post_Types::VENUE === get_post_type( $venue ) ) {
 			$name = get_the_title( $venue );
 		}
-		/* translators: 1: site name, 2: a category or venue name. */
+		$host = $organizer ? Organizer::get( $organizer ) : null;
+		if ( '' === $name && $host ) {
+			$name = (string) $host['name'];
+		}
+		/* translators: 1: site name, 2: a category, venue or organizer name. */
 		return '' !== $name ? sprintf( __( '%1$s: %2$s', 'rayetun-events-calendar' ), $site, $name ) : $site;
 	}
 
@@ -384,34 +394,48 @@ class Ics {
 	 * @return string
 	 */
 	public static function single( array $event, DateTimeImmutable $start, DateTimeImmutable $end ): string {
+		return self::dates( $event, array( array( $start, $end ) ) );
+	}
+
+	/**
+	 * A calendar file holding the dates someone booked, each as its own
+	 * fixed event: one date, or every date of a course.
+	 *
+	 * @param array<string, mixed>                                          $event Event.
+	 * @param array<int, array{0: DateTimeImmutable, 1: DateTimeImmutable}> $times Start and end of each date.
+	 * @return string
+	 */
+	public static function dates( array $event, array $times ): string {
 		$utc  = new DateTimeZone( 'UTC' );
 		$host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
 
-		$lines = array(
+		$lines    = array(
 			'BEGIN:VCALENDAR',
 			'VERSION:2.0',
 			'PRODID:-//RayEtun//Events Calendar ' . RAYEC_VERSION . '//EN',
 			'CALSCALE:GREGORIAN',
 			'METHOD:PUBLISH',
-			'BEGIN:VEVENT',
-			'UID:rayec-' . $event['id'] . '-' . $start->setTimezone( $utc )->format( 'Ymd\THis\Z' ) . '@' . $host,
-			'DTSTAMP:' . gmdate( 'Ymd\THis\Z' ),
 		);
-		if ( $event['all_day'] ) {
-			$lines[] = 'DTSTART;VALUE=DATE:' . $start->format( 'Ymd' );
-			$lines[] = 'DTEND;VALUE=DATE:' . $end->modify( '+1 day' )->format( 'Ymd' );
-		} else {
-			$lines[] = 'DTSTART:' . $start->setTimezone( $utc )->format( 'Ymd\THis\Z' );
-			$lines[] = 'DTEND:' . $end->setTimezone( $utc )->format( 'Ymd\THis\Z' );
-		}
-		$lines[]  = 'SUMMARY:' . self::escape( (string) $event['title'] );
 		$location = self::location( $event, true );
-		if ( '' !== $location ) {
-			$lines[] = 'LOCATION:' . self::escape( $location );
+		foreach ( $times as list( $start, $end ) ) {
+			$lines[] = 'BEGIN:VEVENT';
+			$lines[] = 'UID:rayec-' . $event['id'] . '-' . $start->setTimezone( $utc )->format( 'Ymd\THis\Z' ) . '@' . $host;
+			$lines[] = 'DTSTAMP:' . gmdate( 'Ymd\THis\Z' );
+			if ( $event['all_day'] ) {
+				$lines[] = 'DTSTART;VALUE=DATE:' . $start->format( 'Ymd' );
+				$lines[] = 'DTEND;VALUE=DATE:' . $end->modify( '+1 day' )->format( 'Ymd' );
+			} else {
+				$lines[] = 'DTSTART:' . $start->setTimezone( $utc )->format( 'Ymd\THis\Z' );
+				$lines[] = 'DTEND:' . $end->setTimezone( $utc )->format( 'Ymd\THis\Z' );
+			}
+			$lines[] = 'SUMMARY:' . self::escape( (string) $event['title'] );
+			if ( '' !== $location ) {
+				$lines[] = 'LOCATION:' . self::escape( $location );
+			}
+			$lines[] = 'URL:' . esc_url_raw( (string) $event['permalink'] );
+			$lines[] = 'STATUS:CONFIRMED';
+			$lines[] = 'END:VEVENT';
 		}
-		$lines[] = 'URL:' . esc_url_raw( (string) $event['permalink'] );
-		$lines[] = 'STATUS:CONFIRMED';
-		$lines[] = 'END:VEVENT';
 		$lines[] = 'END:VCALENDAR';
 
 		return implode( "\r\n", array_map( array( __CLASS__, 'fold' ), $lines ) ) . "\r\n";
@@ -435,17 +459,25 @@ class Ics {
 	 * @param string $line Line.
 	 * @return string
 	 */
-	private static function fold( string $line ): string {
-		if ( strlen( $line ) <= 75 ) {
-			return $line;
+	public static function fold( string $line ): string {
+		// The first line holds 75 octets; each line after it starts with a
+		// space, which counts, so it holds 74 more. A character is never cut
+		// in half. Until 20 Nov 2026 the length was never counted down, so
+		// any line over 75 octets looped until PHP ran out of memory.
+		$parts  = array();
+		$room   = 75;
+		$length = strlen( $line );
+		while ( $length > $room ) {
+			$chunk = mb_strcut( $line, 0, $room, 'UTF-8' );
+			if ( '' === $chunk ) {
+				break;
+			}
+			$parts[] = $chunk;
+			$line    = (string) substr( $line, strlen( $chunk ) );
+			$length  = strlen( $line );
+			$room    = 74;
 		}
-		$out  = '';
-		$left = strlen( $line );
-		while ( $left > 75 ) {
-			$chunk = mb_strcut( $line, 0, 74, 'UTF-8' );
-			$out  .= $chunk . "\r\n ";
-			$line  = substr( $line, strlen( $chunk ) );
-		}
-		return $out . $line;
+		$parts[] = $line;
+		return implode( "\r\n ", $parts );
 	}
 }

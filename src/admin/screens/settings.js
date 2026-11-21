@@ -1,6 +1,8 @@
 import { useState, useEffect } from '@wordpress/element';
 import {
+	BaseControl,
 	Button,
+	ExternalLink,
 	SelectControl,
 	TextControl,
 	ToggleControl,
@@ -54,6 +56,8 @@ export default function Settings() {
 	const holidays = useLoad( '/holidays' );
 	const [ country, setCountry ] = useState( '' );
 	const [ year, setYear ] = useState( new Date().getFullYear() );
+	const [ myPage, setMyPage ] = useState( null );
+	const [ making, setMaking ] = useState( false );
 
 	useEffect( () => {
 		if ( data && ! form ) {
@@ -83,14 +87,17 @@ export default function Settings() {
 		api
 			.get( `/holidays?country=${ country }&year=${ year }` )
 			.then( ( result ) => {
-				const have = ( form.closed_dates || [] ).map( ( row ) => row.date );
+				const have = ( form.closed_dates || [] ).map(
+					( row ) => row.date
+				);
 				const fresh = result.items.filter(
 					( item ) => ! have.includes( item.date )
 				);
 				set( {
-					closed_dates: [ ...( form.closed_dates || [] ), ...fresh ].sort(
-						( a, b ) => ( a.date > b.date ? 1 : -1 )
-					),
+					closed_dates: [
+						...( form.closed_dates || [] ),
+						...fresh,
+					].sort( ( a, b ) => ( a.date > b.date ? 1 : -1 ) ),
 				} );
 				notify(
 					fresh.length
@@ -109,6 +116,24 @@ export default function Settings() {
 				);
 			} )
 			.catch( ( e ) => notify( e.message, { error: true } ) );
+
+	// The My bookings page: found on the site, or made here in one press.
+	const myBookings = myPage ?? dashboard.data?.my_bookings ?? '';
+	const makeMyPage = () => {
+		setMaking( true );
+		api.post( '/my-bookings-page' )
+			.then( ( made ) => {
+				setMyPage( made.url );
+				notify(
+					__(
+						'The My bookings page is ready, and booking emails now link to it.',
+						'rayetun-events-calendar'
+					)
+				);
+			} )
+			.catch( ( e ) => notify( e.message, { error: true } ) )
+			.finally( () => setMaking( false ) );
+	};
 
 	const fields = [
 		{
@@ -294,15 +319,24 @@ export default function Settings() {
 					value={ form.directions || 'google' }
 					options={ [
 						{
-							label: __( 'Google Maps', 'rayetun-events-calendar' ),
+							label: __(
+								'Google Maps',
+								'rayetun-events-calendar'
+							),
 							value: 'google',
 						},
 						{
-							label: __( 'Apple Maps', 'rayetun-events-calendar' ),
+							label: __(
+								'Apple Maps',
+								'rayetun-events-calendar'
+							),
 							value: 'apple',
 						},
 						{
-							label: __( 'OpenStreetMap', 'rayetun-events-calendar' ),
+							label: __(
+								'OpenStreetMap',
+								'rayetun-events-calendar'
+							),
 							value: 'osm',
 						},
 					] }
@@ -333,11 +367,11 @@ export default function Settings() {
 		},
 		{
 			key: 'list_per_page',
-			label: __( 'Events per page in the list view', 'rayetun-events-calendar' ),
-			help: __(
-				'Between 1 and 100.',
+			label: __(
+				'Events per page in the list view',
 				'rayetun-events-calendar'
 			),
+			help: __( 'Between 1 and 100.', 'rayetun-events-calendar' ),
 			render: ( props ) => (
 				<TextControl
 					{ ...props }
@@ -389,7 +423,10 @@ export default function Settings() {
 		},
 		{
 			key: 'rsvp_notify_email',
-			label: __( 'Send registration emails to', 'rayetun-events-calendar' ),
+			label: __(
+				'Send registration emails to',
+				'rayetun-events-calendar'
+			),
 			help: __(
 				'Leave empty to use the site’s admin email address.',
 				'rayetun-events-calendar'
@@ -420,6 +457,48 @@ export default function Settings() {
 					options={ BOOKING_LAYOUTS }
 					onChange={ ( value ) => set( { booking_layout: value } ) }
 				/>
+			),
+		},
+		{
+			key: 'my_bookings_page',
+			label: __( 'My bookings page', 'rayetun-events-calendar' ),
+			help: __(
+				'Where people see and cancel their places at every event, from a link emailed to them. No account needed. Booking emails link to it.',
+				'rayetun-events-calendar'
+			),
+			render: ( props ) => (
+				<BaseControl
+					__nextHasNoMarginBottom
+					help={ props.help }
+					className="rayec-my-bookings-setting"
+				>
+					<BaseControl.VisualLabel>
+						{ props.label }
+					</BaseControl.VisualLabel>
+					<p>
+						{ myBookings ? (
+							<ExternalLink href={ myBookings }>
+								{ __(
+									'View the My bookings page',
+									'rayetun-events-calendar'
+								) }
+							</ExternalLink>
+						) : (
+							<Button
+								variant="secondary"
+								__next40pxDefaultSize
+								isBusy={ making }
+								disabled={ making }
+								onClick={ makeMyPage }
+							>
+								{ __(
+									'Create the page',
+									'rayetun-events-calendar'
+								) }
+							</Button>
+						) }
+					</p>
+				</BaseControl>
 			),
 		},
 		{
@@ -494,13 +573,19 @@ export default function Settings() {
 				__nextHasNoMarginBottom
 				className="rayec-search rayec-search--settings"
 				label={ __( 'Search settings', 'rayetun-events-calendar' ) }
-				placeholder={ __( 'Search settings', 'rayetun-events-calendar' ) }
+				placeholder={ __(
+					'Search settings',
+					'rayetun-events-calendar'
+				) }
 				value={ filter }
 				onChange={ setFilter }
 			/>
 
 			<Panel title={ __( 'Calendar', 'rayetun-events-calendar' ) }>
-				<form className="rayec-form rayec-form--settings" onSubmit={ save }>
+				<form
+					className="rayec-form rayec-form--settings"
+					onSubmit={ save }
+				>
 					{ visible.length === 0 && (
 						<p className="rayec-muted" role="status">
 							{ __(
@@ -573,7 +658,10 @@ export default function Settings() {
 							<SelectControl
 								__next40pxDefaultSize
 								__nextHasNoMarginBottom
-								label={ __( 'Year', 'rayetun-events-calendar' ) }
+								label={ __(
+									'Year',
+									'rayetun-events-calendar'
+								) }
 								value={ String( year ) }
 								options={ [ 0, 1, 2 ].map( ( add ) => {
 									const value = String(
@@ -591,7 +679,10 @@ export default function Settings() {
 								disabled={ ! country }
 								onClick={ addHolidays }
 							>
-								{ __( 'Add to the list', 'rayetun-events-calendar' ) }
+								{ __(
+									'Add to the list',
+									'rayetun-events-calendar'
+								) }
 							</Button>
 							<p className="rayec-muted">
 								{ __(
@@ -605,8 +696,13 @@ export default function Settings() {
 						{ ( form.closed_dates || [] ).map( ( row, index ) => (
 							<li key={ index }>
 								<div className="rayec-field">
-									<label htmlFor={ `rayec-closed-${ index }` }>
-										{ __( 'Date', 'rayetun-events-calendar' ) }
+									<label
+										htmlFor={ `rayec-closed-${ index }` }
+									>
+										{ __(
+											'Date',
+											'rayetun-events-calendar'
+										) }
 									</label>
 									<input
 										id={ `rayec-closed-${ index }` }
@@ -652,7 +748,10 @@ export default function Settings() {
 										row.label || row.date
 									) }
 								>
-									{ __( 'Remove', 'rayetun-events-calendar' ) }
+									{ __(
+										'Remove',
+										'rayetun-events-calendar'
+									) }
 								</Button>
 							</li>
 						) ) }
@@ -687,7 +786,9 @@ export default function Settings() {
 			) }
 
 			{ ! needle && dashboard.data && (
-				<Panel title={ __( 'Sample events', 'rayetun-events-calendar' ) }>
+				<Panel
+					title={ __( 'Sample events', 'rayetun-events-calendar' ) }
+				>
 					<p className="rayec-muted">
 						{ dashboard.data.has_samples
 							? __(
@@ -722,8 +823,14 @@ export default function Settings() {
 						}
 					>
 						{ dashboard.data.has_samples
-							? __( 'Remove sample events', 'rayetun-events-calendar' )
-							: __( 'Add sample events', 'rayetun-events-calendar' ) }
+							? __(
+									'Remove sample events',
+									'rayetun-events-calendar'
+							  )
+							: __(
+									'Add sample events',
+									'rayetun-events-calendar'
+							  ) }
 					</Button>
 				</Panel>
 			) }

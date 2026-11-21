@@ -7,6 +7,7 @@ import {
 	CheckboxControl,
 	Notice,
 } from '@wordpress/components';
+import { applyFilters } from '@wordpress/hooks';
 import { __, sprintf, _n } from '@wordpress/i18n';
 
 import { api, useApp } from '../lib';
@@ -21,9 +22,19 @@ const LABELS = {
 };
 
 /** Which column is which. Only shown for a spreadsheet. */
-function Columns( { columns, mapping, fields, sample, dayFirst, onChange, busy } ) {
+function Columns( {
+	columns,
+	mapping,
+	fields,
+	sample,
+	dayFirst,
+	onChange,
+	busy,
+} ) {
 	return (
-		<Panel title={ __( 'Which column is which', 'rayetun-events-calendar' ) }>
+		<Panel
+			title={ __( 'Which column is which', 'rayetun-events-calendar' ) }
+		>
 			<p className="rayec-import__counts">
 				{ __(
 					'Read from the header row. Change anything that came out wrong — the plan below follows along.',
@@ -34,7 +45,10 @@ function Columns( { columns, mapping, fields, sample, dayFirst, onChange, busy }
 			<SelectControl
 				__next40pxDefaultSize
 				__nextHasNoMarginBottom
-				label={ __( 'Dates like 3/4/2026 mean', 'rayetun-events-calendar' ) }
+				label={ __(
+					'Dates like 3/4/2026 mean',
+					'rayetun-events-calendar'
+				) }
 				help={ __(
 					'Only the order of day and month is ever guessed. Check the dates in the plan below before importing.',
 					'rayetun-events-calendar'
@@ -51,9 +65,7 @@ function Columns( { columns, mapping, fields, sample, dayFirst, onChange, busy }
 					},
 				] }
 				disabled={ busy }
-				onChange={ ( value ) =>
-					onChange( mapping, 'day' === value )
-				}
+				onChange={ ( value ) => onChange( mapping, 'day' === value ) }
 			/>
 
 			<table className="rayec-table rayec-import__table">
@@ -124,7 +136,9 @@ function Plan( { plan, options, setOptions, categories, onImport, busy } ) {
 
 	return (
 		<>
-			<Panel title={ __( 'What this would do', 'rayetun-events-calendar' ) }>
+			<Panel
+				title={ __( 'What this would do', 'rayetun-events-calendar' ) }
+			>
 				<p className="rayec-import__counts">
 					{ sprintf(
 						/* translators: 1: number of new events, 2: number of events that would be updated, 3: number skipped. */
@@ -142,10 +156,7 @@ function Plan( { plan, options, setOptions, categories, onImport, busy } ) {
 					<SelectControl
 						__next40pxDefaultSize
 						__nextHasNoMarginBottom
-						label={ __(
-							'Add them as',
-							'rayetun-events-calendar'
-						) }
+						label={ __( 'Add them as', 'rayetun-events-calendar' ) }
 						help={ __(
 							'Drafts let you read them over before anyone else sees them.',
 							'rayetun-events-calendar'
@@ -247,7 +258,10 @@ function Plan( { plan, options, setOptions, categories, onImport, busy } ) {
 						disabled={ busy || counts.new + counts.update === 0 }
 						onClick={ onImport }
 					>
-						{ __( 'Import these events', 'rayetun-events-calendar' ) }
+						{ __(
+							'Import these events',
+							'rayetun-events-calendar'
+						) }
 					</Button>
 				</div>
 			</Panel>
@@ -384,7 +398,9 @@ export default function ImportScreen() {
 			read( { text: String( reader.result || '' ) } );
 		};
 		reader.onerror = () =>
-			setError( __( 'That file could not be read.', 'rayetun-events-calendar' ) );
+			setError(
+				__( 'That file could not be read.', 'rayetun-events-calendar' )
+			);
 		reader.readAsText( file );
 		event.target.value = '';
 	};
@@ -398,9 +414,10 @@ export default function ImportScreen() {
 				setPlan( null );
 				setItems( [] );
 				setCsv( null );
-				// Only an address can be read again later; a paste cannot.
+				// Only an address can be read again later; a paste or an
+				// add-on's source cannot be followed as a feed.
 				setOffer(
-					source
+					/^(https?|webcal):/i.test( source )
 						? {
 								url: source,
 								post_status: options.post_status,
@@ -504,7 +521,10 @@ export default function ImportScreen() {
 						disabled={ reading || ! url.trim() }
 						onClick={ () => read( { url: url.trim() } ) }
 					>
-						{ __( 'Read this calendar', 'rayetun-events-calendar' ) }
+						{ __(
+							'Read this calendar',
+							'rayetun-events-calendar'
+						) }
 					</Button>
 					<Button
 						variant="tertiary"
@@ -556,6 +576,16 @@ export default function ImportScreen() {
 					</Button>
 				</div>
 			</Panel>
+
+			{ applyFilters( 'rayec.importSources', [] ).map( ( item ) => (
+				<Panel key={ item.key } title={ item.title }>
+					{ item.render( {
+						reading,
+						read: ( fields ) =>
+							read( { ...( fields || {} ), from: item.key } ),
+					} ) }
+				</Panel>
+			) ) }
 
 			{ csv && (
 				<Columns

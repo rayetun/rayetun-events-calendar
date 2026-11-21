@@ -4,7 +4,8 @@
  * Everything on the page works without this file. With it:
  * 1. the month grid gains arrow-key navigation,
  * 2. events show a preview card on hover and on keyboard focus,
- * 3. venue maps load from OpenStreetMap when the visitor asks for them.
+ * 3. venue maps load from OpenStreetMap when the visitor asks for them,
+ * 4. links to another part of the page glide there, and take focus along.
  */
 ( function () {
 	'use strict';
@@ -137,7 +138,8 @@
 	 * closes with Escape, and never traps focus (WCAG 1.4.13).
 	 */
 
-	var canHover = window.matchMedia && window.matchMedia( '(hover: hover)' ).matches;
+	var canHover =
+		window.matchMedia && window.matchMedia( '(hover: hover)' ).matches;
 	var card = null;
 	var owner = null;
 	var hideTimer = 0;
@@ -153,7 +155,9 @@
 	}
 
 	function showCard( chip ) {
-		var source = document.getElementById( chip.getAttribute( 'data-rayec-pv' ) );
+		var source = document.getElementById(
+			chip.getAttribute( 'data-rayec-pv' )
+		);
 		var calendar = chip.closest( '.rayec-cal' );
 		if ( ! source || ! calendar || window.innerWidth <= 640 ) {
 			return;
@@ -189,7 +193,10 @@
 			left = Math.max( 0, box.width - width );
 		}
 		var top = rect.bottom - box.top + 6;
-		if ( rect.bottom + height + 12 > window.innerHeight && rect.top - height - 6 > 0 ) {
+		if (
+			rect.bottom + height + 12 > window.innerHeight &&
+			rect.top - height - 6 > 0
+		) {
 			top = rect.top - box.top - height - 6;
 		}
 		card.style.left = left + 'px';
@@ -200,7 +207,8 @@
 		if ( ! canHover ) {
 			return;
 		}
-		var chip = event.target.closest && event.target.closest( '[data-rayec-pv]' );
+		var chip =
+			event.target.closest && event.target.closest( '[data-rayec-pv]' );
 		if ( chip && chip !== owner ) {
 			clearTimeout( hideTimer );
 			clearTimeout( showTimer );
@@ -211,7 +219,8 @@
 	} );
 
 	document.addEventListener( 'mouseout', function ( event ) {
-		var chip = event.target.closest && event.target.closest( '[data-rayec-pv]' );
+		var chip =
+			event.target.closest && event.target.closest( '[data-rayec-pv]' );
 		if ( chip && ! chip.contains( event.relatedTarget ) ) {
 			clearTimeout( showTimer );
 			// A short grace period lets the pointer travel onto the card.
@@ -220,7 +229,8 @@
 	} );
 
 	document.addEventListener( 'focusin', function ( event ) {
-		var chip = event.target.closest && event.target.closest( '[data-rayec-pv]' );
+		var chip =
+			event.target.closest && event.target.closest( '[data-rayec-pv]' );
 		if ( chip ) {
 			showCard( chip );
 		} else {
@@ -236,30 +246,90 @@
 
 	/* 3. Click-to-load maps --------------------------------------------- */
 
-	document.querySelectorAll( '[data-rayec-map]' ).forEach( function ( holder ) {
-		var button = holder.querySelector( 'button' );
-		var lat = parseFloat( holder.getAttribute( 'data-lat' ) );
-		var lng = parseFloat( holder.getAttribute( 'data-lng' ) );
-		if ( ! button || isNaN( lat ) || isNaN( lng ) ) {
+	document
+		.querySelectorAll( '[data-rayec-map]' )
+		.forEach( function ( holder ) {
+			var button = holder.querySelector( 'button' );
+			var lat = parseFloat( holder.getAttribute( 'data-lat' ) );
+			var lng = parseFloat( holder.getAttribute( 'data-lng' ) );
+			if ( ! button || isNaN( lat ) || isNaN( lng ) ) {
+				return;
+			}
+			button.hidden = false;
+
+			button.addEventListener( 'click', function () {
+				var bbox = [
+					lng - 0.006,
+					lat - 0.0035,
+					lng + 0.006,
+					lat + 0.0035,
+				].join( ',' );
+				var frame = document.createElement( 'iframe' );
+				frame.src =
+					'https://www.openstreetmap.org/export/embed.html?bbox=' +
+					encodeURIComponent( bbox ) +
+					'&layer=mapnik&marker=' +
+					encodeURIComponent( lat + ',' + lng );
+				frame.title = holder.getAttribute( 'data-title' ) || '';
+				frame.loading = 'lazy';
+				frame.referrerPolicy = 'no-referrer';
+				holder.innerHTML = '';
+				holder.classList.add( 'is-loaded' );
+				holder.appendChild( frame );
+				frame.focus();
+			} );
+		} );
+
+	/* 4. Gliding to another part of the page ---------------------------- */
+
+	/*
+	 * "Contact and more about them", "Book a place" and the like jump down
+	 * the page. Without this file they still do, just at once. With it the
+	 * page glides there, unless the visitor has asked for less motion, and
+	 * focus moves with it so the next Tab and a screen reader carry on from
+	 * there rather than from the link.
+	 */
+	var lessMotion = window.matchMedia( '(prefers-reduced-motion: reduce)' );
+
+	document.addEventListener( 'click', function ( event ) {
+		if (
+			event.defaultPrevented ||
+			event.button !== 0 ||
+			event.metaKey ||
+			event.ctrlKey ||
+			event.shiftKey ||
+			event.altKey
+		) {
 			return;
 		}
-		button.hidden = false;
+		var link = event.target.closest( 'a[href^="#rayec-"]' );
+		if ( ! link ) {
+			return;
+		}
+		var id = decodeURIComponent( link.getAttribute( 'href' ).slice( 1 ) );
+		var target = document.getElementById( id );
+		if ( ! target ) {
+			return;
+		}
+		event.preventDefault();
 
-		button.addEventListener( 'click', function () {
-			var bbox = [ lng - 0.006, lat - 0.0035, lng + 0.006, lat + 0.0035 ].join( ',' );
-			var frame = document.createElement( 'iframe' );
-			frame.src =
-				'https://www.openstreetmap.org/export/embed.html?bbox=' +
-				encodeURIComponent( bbox ) +
-				'&layer=mapnik&marker=' +
-				encodeURIComponent( lat + ',' + lng );
-			frame.title = holder.getAttribute( 'data-title' ) || '';
-			frame.loading = 'lazy';
-			frame.referrerPolicy = 'no-referrer';
-			holder.innerHTML = '';
-			holder.classList.add( 'is-loaded' );
-			holder.appendChild( frame );
-			frame.focus();
+		target.scrollIntoView( {
+			behavior: lessMotion.matches ? 'auto' : 'smooth',
+			block: 'start',
 		} );
+
+		// Its heading, if it has one, says where the visitor has arrived.
+		var landing = target.querySelector( 'h2, h3' ) || target;
+		if (
+			! landing.hasAttribute( 'tabindex' ) &&
+			! landing.matches( 'a, button, input, select, textarea' )
+		) {
+			landing.setAttribute( 'tabindex', '-1' );
+		}
+		landing.focus( { preventScroll: true } );
+
+		if ( window.history && window.history.pushState ) {
+			window.history.pushState( null, '', '#' + id );
+		}
 	} );
 } )();

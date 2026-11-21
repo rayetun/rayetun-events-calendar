@@ -583,6 +583,8 @@ class Migrate {
 				'email'   => (string) get_post_meta( $their_id, '_OrganizerEmail', true ),
 				'phone'   => (string) get_post_meta( $their_id, '_OrganizerPhone', true ),
 				'website' => (string) get_post_meta( $their_id, '_OrganizerWebsite', true ),
+				'about'   => wp_strip_all_tags( strip_shortcodes( (string) get_post_field( 'post_content', $their_id ) ) ),
+				'logo_id' => (int) get_post_thumbnail_id( $their_id ),
 			)
 		);
 		if ( is_wp_error( $made ) ) {

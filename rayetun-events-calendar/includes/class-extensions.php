@@ -44,6 +44,13 @@ if ( ! defined( 'ABSPATH' ) ) {
  * - action `rayec_registration_status_changed`  ( $id, $status, $old, $by ).
  * - action `rayec_event_status_changed`   An event was cancelled, postponed, moved online or reinstated: ( $id, $new, $old ). Fires however the status was changed.
  *
+ * Dates, deletion and import (extension API 3)
+ * - action `rayec_occurrences_rebuilt` An event's dates were worked out again: ( $event_id, $count ).
+ * - action `rayec_event_deleted`       Before an event is deleted for good (not binned): ( $event_id ).
+ *                                      Its dates and bookings can still be read.
+ * - filter `rayec_import_sources`      Add an import source: 'key' => array( 'label', 'read' => callable ).
+ *                                      See Rest::import_sources() for what `read` returns.
+ *
  * - filter `rayec_settings_defaults`   Defaults for an add-on's own settings keys.
  * - filter `rayec_sanitize_settings`   ( $current, $input ): copy an add-on's keys across, cleaned.
  *
@@ -59,6 +66,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  * - filter `rayec.eventsColumns`     Columns after the built-in ones on Events: { key, label, value( event ) }.
  * - filter `rayec.eventsBulkActions` Bulk actions on Events: { action, label, run( ids ) }, where run
  *                                    returns a promise of the message to show.
+ * - filter `rayec.importSources`     Panels on Import for a source added with `rayec_import_sources`:
+ *                                    { key, title, render( { read, reading } ) }. Call read( fields )
+ *                                    and the fields reach the PHP callable with `from` set to key.
  *
  * Every JavaScript filter is read once all the scripts on the page have run, so
  * an add-on's script may load before the dashboard's or after it.

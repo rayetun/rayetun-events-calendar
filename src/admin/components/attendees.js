@@ -7,6 +7,7 @@ import { api, useApp } from '../lib';
 import { ErrorNote } from './ui';
 import MessagePeople, { peopleToWrite } from './message-people';
 import AddPerson from './add-person';
+import CheckInQr from './check-in-qr';
 
 const statusLabel = ( status ) =>
 	( {
@@ -14,8 +15,187 @@ const statusLabel = ( status ) =>
 		pending: __( 'Pending', 'rayetun-events-calendar' ),
 		waitlisted: __( 'Waiting list', 'rayetun-events-calendar' ),
 		cancelled: __( 'Cancelled', 'rayetun-events-calendar' ),
-		attended: __( 'Attended', 'rayetun-events-calendar' ),
-	}[ status ] || status );
+		attended: __( 'Arrived', 'rayetun-events-calendar' ),
+	} )[ status ] || status;
+
+/**
+ * How many of a booking's places have arrived: a booking for three can
+ * arrive as two. Older answers without the number count as all of them.
+ *
+ * @param {Object} row Registration.
+ * @return {number} Places here.
+ */
+const hereOf = ( row ) => {
+	if ( row.status !== 'attended' ) {
+		return 0;
+	}
+	return typeof row.here === 'number' ? row.here : row.places;
+};
+
+/**
+ * The status in words, with "2 of 3" for a booking partly here.
+ *
+ * @param {Object} row Registration.
+ * @return {string} Label.
+ */
+const rowStatus = ( row ) => {
+	const here = hereOf( row );
+	if ( here && here < row.places ) {
+		return sprintf(
+			/* translators: 1: places that have arrived, 2: places booked. */
+			__( 'Arrived, %1$d of %2$d', 'rayetun-events-calendar' ),
+			here,
+			row.places
+		);
+	}
+	return statusLabel( row.status );
+};
+
+/**
+ * What the dashboard says after a change at the door.
+ *
+ * @param {Object} row Registration, as it now is.
+ * @return {string} Message.
+ */
+const arrivalSaid = ( row ) => {
+	const here = hereOf( row );
+	if ( ! here ) {
+		return sprintf(
+			/* translators: %s: person's name. */
+			__( '%s is no longer checked in.', 'rayetun-events-calendar' ),
+			row.name
+		);
+	}
+	if ( here < row.places ) {
+		return sprintf(
+			/* translators: 1: places that have arrived, 2: places booked, 3: name of the person who booked. */
+			__(
+				"%1$d of %2$d in %3$s's booking are here.",
+				'rayetun-events-calendar'
+			),
+			here,
+			row.places,
+			row.name
+		);
+	}
+	return sprintf(
+		/* translators: %s: person's name. */
+		__( '%s checked in.', 'rayetun-events-calendar' ),
+		row.name
+	);
+};
+
+/**
+ * Checking a booking in. One place: Check in, or Undo check-in. More: one
+ * press for everyone ("Check in all 3", then "Check in the other 1"), and
+ * a step either way for when only some of them have come ("2 of 3 here").
+ *
+ * @param {Object}   props
+ * @param {Object}   props.row      Registration.
+ * @param {number}   props.busy     ID of the booking being changed, or 0.
+ * @param {Function} props.onArrive Called with the row and how many are here.
+ */
+function ArriveControls( { row, busy, onArrive } ) {
+	const here = hereOf( row );
+	const places = row.places;
+	const name = <span className="screen-reader-text"> { row.name }</span>;
+	// Kept focusable while busy, so focus stays on the button pressed.
+	const common = {
+		size: 'compact',
+		isBusy: busy === row.id,
+		accessibleWhenDisabled: true,
+	};
+
+	let label;
+	let to = places;
+	if ( here >= places ) {
+		label = __( 'Undo check-in', 'rayetun-events-calendar' );
+		to = 0;
+	} else if ( places === 1 ) {
+		label = __( 'Check in', 'rayetun-events-calendar' );
+	} else if ( here > 0 ) {
+		label = sprintf(
+			/* translators: %d: number of people in the booking not here yet. */
+			_n(
+				'Check in the other %d',
+				'Check in the other %d',
+				places - here,
+				'rayetun-events-calendar'
+			),
+			places - here
+		);
+	} else {
+		label = sprintf(
+			/* translators: %d: number of places in the booking. */
+			__( 'Check in all %d', 'rayetun-events-calendar' ),
+			places
+		);
+	}
+
+	const main = (
+		<Button
+			{ ...common }
+			variant={ here >= places ? 'tertiary' : 'secondary' }
+			disabled={ !! busy }
+			onClick={ () => onArrive( row, to ) }
+		>
+			{ label }
+			{ name }
+		</Button>
+	);
+	if ( places === 1 ) {
+		return main;
+	}
+
+	return (
+		<>
+			{ main }
+			<span
+				className="rayec-attendee__step"
+				role="group"
+				aria-label={ sprintf(
+					/* translators: %s: name of the person who booked. */
+					__(
+						"How many of %s's booking are here",
+						'rayetun-events-calendar'
+					),
+					row.name
+				) }
+			>
+				<Button
+					{ ...common }
+					variant="tertiary"
+					className="rayec-attendee__stepper"
+					label={ __( 'One fewer here', 'rayetun-events-calendar' ) }
+					showTooltip={ false }
+					disabled={ !! busy || here === 0 }
+					onClick={ () => onArrive( row, here - 1 ) }
+				>
+					<span aria-hidden="true">&minus;</span>
+				</Button>
+				<span className="rayec-attendee__tally">
+					{ sprintf(
+						/* translators: 1: places that have arrived, 2: places booked. */
+						__( '%1$d of %2$d here', 'rayetun-events-calendar' ),
+						here,
+						places
+					) }
+				</span>
+				<Button
+					{ ...common }
+					variant="tertiary"
+					className="rayec-attendee__stepper"
+					label={ __( 'One more here', 'rayetun-events-calendar' ) }
+					showTooltip={ false }
+					disabled={ !! busy || here >= places }
+					onClick={ () => onArrive( row, here + 1 ) }
+				>
+					<span aria-hidden="true">+</span>
+				</Button>
+			</span>
+		</>
+	);
+}
 
 /** Columns every list has; anything an add-on adds is shown under the person. */
 const CORE = [ 'name', 'email', 'places', 'guests', 'access', 'status' ];
@@ -41,12 +221,15 @@ const cell = ( value ) => {
  * A list rather than a table: the drawer is narrow, and five columns of
  * names and addresses in it wrap a letter at a time.
  *
- * @param {Object} props
- * @param {number} props.eventId Event ID.
+ * @param {Object}   props
+ * @param {number}   props.eventId Event ID.
+ * @param {?Object}  props.initial The list as it came with the drawer, if it did.
+ * @param {Function} props.onCount Told how many places are booked, for the tab.
+ * @param {Function} props.onData  Told the whole list each time it changes.
  */
-export default function Attendees( { eventId } ) {
+export default function Attendees( { eventId, initial, onCount, onData } ) {
 	const { notify } = useApp();
-	const [ data, setData ] = useState( null );
+	const [ data, setData ] = useState( initial || null );
 	const [ error, setError ] = useState( '' );
 	const [ busy, setBusy ] = useState( 0 );
 	const [ showPast, setShowPast ] = useState( false );
@@ -60,9 +243,34 @@ export default function Attendees( { eventId } ) {
 			.catch( ( e ) => setError( e.message ) );
 
 	useEffect( () => {
+		// The drawer usually brings the list with it; ask only when it didn't.
+		if ( initial ) {
+			return;
+		}
 		load();
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [ eventId ] );
+
+	useEffect( () => {
+		if ( data && onData ) {
+			onData( data );
+		}
+	}, [ data, onData ] );
+
+	// The Bookings tab shows how many places are held.
+	useEffect( () => {
+		if ( data && onCount ) {
+			onCount(
+				data.registrations
+					.filter( ( row ) =>
+						[ 'confirmed', 'pending', 'attended' ].includes(
+							row.status
+						)
+					)
+					.reduce( ( sum, row ) => sum + row.places, 0 )
+			);
+		}
+	}, [ data, onCount ] );
 
 	if ( error ) {
 		return <ErrorNote message={ error } />;
@@ -113,7 +321,7 @@ export default function Attendees( { eventId } ) {
 			{
 				key: 'status',
 				label: __( 'Status', 'rayetun-events-calendar' ),
-				value: ( row ) => statusLabel( row.status ),
+				value: ( row ) => rowStatus( row ),
 			},
 		],
 		eventId
@@ -146,6 +354,25 @@ export default function Attendees( { eventId } ) {
 				return load();
 			} )
 			.catch( ( e ) => setError( e.message ) )
+			.finally( () => setBusy( 0 ) );
+	};
+
+	// Say how many of a booking are here: 0 undoes it, its places checks
+	// everyone in. Nobody is emailed, so the row changes in place rather
+	// than the whole list being fetched again.
+	const arrive = ( row, places ) => {
+		setBusy( row.id );
+		api.post( `/registrations/${ row.id }/arrived`, { places } )
+			.then( ( updated ) => {
+				setData( ( current ) => ( {
+					...current,
+					registrations: current.registrations.map( ( item ) =>
+						item.id === updated.id ? updated : item
+					),
+				} ) );
+				notify( arrivalSaid( updated ) );
+			} )
+			.catch( ( e ) => notify( e.message, { error: true } ) )
 			.finally( () => setBusy( 0 ) );
 	};
 
@@ -217,9 +444,9 @@ export default function Attendees( { eventId } ) {
 	return (
 		<div className="rayec-attendees">
 			<div className="rayec-attendees__head">
-				<h4 className="rayec-attendees__title">
+				<h2 className="rayec-attendees__title">
 					{ __( 'Who is coming', 'rayetun-events-calendar' ) }
-				</h4>
+				</h2>
 				<div className="rayec-attendees__tools">
 					{ data.open && ! adding && (
 						<Button
@@ -241,7 +468,10 @@ export default function Attendees( { eventId } ) {
 							target="_blank"
 							rel="noopener"
 						>
-							{ __( 'Print door list', 'rayetun-events-calendar' ) }
+							{ __(
+								'Print door list',
+								'rayetun-events-calendar'
+							) }
 							<span className="screen-reader-text">
 								{ __(
 									'(opens in a new tab)',
@@ -318,13 +548,21 @@ export default function Attendees( { eventId } ) {
 			{ shown.map( ( date ) => {
 				const rows = byDate[ date.start ] || [];
 				const full = data.capacity && date.taken >= data.capacity;
+				// Counted in places: a booking for three is three people at the door.
+				const expected = rows
+					.filter( ( row ) => holding.includes( row.status ) )
+					.reduce( ( sum, row ) => sum + row.places, 0 );
+				const here = rows.reduce(
+					( sum, row ) => sum + hereOf( row ),
+					0
+				);
 				return (
 					<section
 						key={ date.start }
 						className="rayec-attendees__date"
 						aria-label={ date.label }
 					>
-						<h5 className="rayec-attendees__when">
+						<h3 className="rayec-attendees__when">
 							<span>{ date.label }</span>
 							{ date.upcoming &&
 								rows.some( ( row ) =>
@@ -357,6 +595,55 @@ export default function Attendees( { eventId } ) {
 										</span>
 									</a>
 								) }
+							{ date.check_in && expected > 0 && (
+								<a
+									className="rayec-attendees__door"
+									href={ date.check_in }
+									target="_blank"
+									rel="noopener noreferrer"
+								>
+									{ __(
+										'Check in on a phone',
+										'rayetun-events-calendar'
+									) }
+									<span className="screen-reader-text">
+										{ ' ' }
+										{ sprintf(
+											/* translators: %s: date. */
+											__(
+												'for %s (opens in a new tab)',
+												'rayetun-events-calendar'
+											),
+											date.label
+										) }
+									</span>
+								</a>
+							) }
+							{ date.check_in && expected > 0 && (
+								<CheckInQr
+									url={ date.check_in }
+									label={ date.label }
+								/>
+							) }
+							{ ( date.check_in || here > 0 ) && expected > 0 && (
+								<span
+									className={ `rayec-badge${
+										here >= expected
+											? ' rayec-badge--good'
+											: ''
+									}` }
+								>
+									{ sprintf(
+										/* translators: 1: places that have arrived, 2: places booked. */
+										__(
+											'%1$d of %2$d here',
+											'rayetun-events-calendar'
+										),
+										here,
+										expected
+									) }
+								</span>
+							) }
 							<span
 								className={ `rayec-badge${
 									full ? ' rayec-badge--warn' : ''
@@ -383,10 +670,14 @@ export default function Attendees( { eventId } ) {
 											date.taken
 									  ) }
 							</span>
-						</h5>
+						</h3>
 						<ul className="rayec-attendees__list">
 							{ rows.map( ( row ) => {
 								const cancelled = row.status === 'cancelled';
+								const arrived = row.status === 'attended';
+								const canArrive =
+									!! date.check_in &&
+									( arrived || row.status === 'confirmed' );
 								return (
 									<li
 										key={ row.id }
@@ -428,37 +719,54 @@ export default function Attendees( { eventId } ) {
 															: ''
 													}` }
 												>
-													{ statusLabel( row.status ) }
+													{ ( arrived &&
+														row.arrived ) ||
+														statusLabel(
+															row.status
+														) }
 												</span>
-												<Button
-													variant="tertiary"
-													size="compact"
-													isDestructive={ ! cancelled }
-													isBusy={ busy === row.id }
-													disabled={ !! busy }
-													onClick={ () =>
-														change(
-															row,
-															cancelled
-																? 'confirmed'
-																: 'cancelled'
-														)
-													}
-												>
-													{ cancelled
-														? __(
-																'Restore',
-																'rayetun-events-calendar'
-														  )
-														: __(
-																'Cancel place',
-																'rayetun-events-calendar'
-														  ) }
-													<span className="screen-reader-text">
-														{ ' ' }
-														{ row.name }
-													</span>
-												</Button>
+												{ canArrive && (
+													<ArriveControls
+														row={ row }
+														busy={ busy }
+														onArrive={ arrive }
+													/>
+												) }
+												{ ! arrived && (
+													<Button
+														variant="tertiary"
+														size="compact"
+														isDestructive={
+															! cancelled
+														}
+														isBusy={
+															busy === row.id
+														}
+														disabled={ !! busy }
+														onClick={ () =>
+															change(
+																row,
+																cancelled
+																	? 'confirmed'
+																	: 'cancelled'
+															)
+														}
+													>
+														{ cancelled
+															? __(
+																	'Restore',
+																	'rayetun-events-calendar'
+															  )
+															: __(
+																	'Cancel place',
+																	'rayetun-events-calendar'
+															  ) }
+														<span className="screen-reader-text">
+															{ ' ' }
+															{ row.name }
+														</span>
+													</Button>
+												) }
 											</div>
 										</div>
 										{ ( row.guests || [] ).length > 0 && (
@@ -470,6 +778,19 @@ export default function Attendees( { eventId } ) {
 													) }
 												</strong>{ ' ' }
 												{ row.guests.join( ', ' ) }
+											</p>
+										) }
+										{ row.remind && ! cancelled && (
+											<p className="rayec-attendee__note rayec-attendee__note--muted">
+												{ row.remind }
+											</p>
+										) }
+										{ row.course && (
+											<p className="rayec-attendee__note rayec-attendee__note--muted">
+												{ __(
+													'Booked every date, as a course.',
+													'rayetun-events-calendar'
+												) }
 											</p>
 										) }
 										{ row.by_hand && (
