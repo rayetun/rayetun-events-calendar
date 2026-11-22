@@ -3318,7 +3318,10 @@ a.rayec-attendee__email {
 	padding: 1px 6px;
 	border: 1px solid var(--rayec-border);
 	border-radius: 4px;
-	color: var(--rayec-muted);
+	/* On its own card colour, so it never sits on the top bar's grey, where
+	   it fell short of 4.5:1 in the light theme. */
+	background: var(--rayec-surface);
+	color: var(--rayec-text);
 	font-family: inherit;
 	font-size: 11px;
 	line-height: 1.6;
