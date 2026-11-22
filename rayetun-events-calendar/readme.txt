@@ -91,7 +91,7 @@ Switch on **Take registrations** for an event and its page gains a booking card.
 
 = 🚪 Running the bookings and the door =
 
-* 👀 **Who is coming**, in the event drawer — every booking by date, the access requests, cancel and restore, and a CSV download that is safe to open in a spreadsheet
+* 👀 **Who is coming**, on the event's People tab — every booking by date, search and filters for a long list, the access requests, cancel and restore, and a CSV download that is safe to open in a spreadsheet
 * ➕ **Add someone by hand** for people who phone or call in, with or without an email address
 * ✉️ **Email the people booked** on one date or all of them, about that event — a new room, the parking, what to bring
 * 🖨️ **A printable door list** for each date, in large type, sorted by name, with a tick box
@@ -226,7 +226,7 @@ Yes, two ways. Export a calendar file (`.ics`) from it and Import will read it �
 
 = 🎟️ Can people book a place? =
 
-Yes, free places, with no account. Switch on **Take registrations** in the event's Bookings tab and set the places per date. People get a confirmation email with a calendar file and a link to cancel, a reminder the day before, and a link to manage their booking at any time. You see everyone in **Who is coming**, with a CSV, a printable door list and check-in on a phone.
+Yes, free places, with no account. Switch on **Take registrations** in the event's Bookings tab and set the places per date. People get a confirmation email with a calendar file and a link to cancel, a reminder the day before, and a link to manage their booking at any time. You see everyone in **Who is coming** on the event's People tab, where you can find anyone by name or email, with a CSV, a printable door list and check-in on a phone.
 
 = 💳 Can I sell tickets? =
 
@@ -286,6 +286,7 @@ Post in the [WordPress.org support forum](https://wordpress.org/support/plugin/r
 * `rayec_registration_fields`, `rayec_registration_validate` and `rayec_registration_data` — add your own questions to the booking form
 * `rayec_registration_places_field`, `rayec_registration_values` and `rayec_registration_reserve` — offer your own choice in place of "Number of places" (tickets, say), and refuse a booking safely while its date is locked
 * `rayec_confirmation_details` — add lines to the confirmation email
+* `rayec_registration_view` and the JavaScript `rayec.attendeeRowExtra`, `rayec.attendeeBadges` and `rayec.attendeeFilters` — show something of your own with each person in Who is coming, such as a payment, and add your own ways to narrow the list
 * `rayec_registration_status_changed( $id, $status, $old )` — after a booking is confirmed, cancelled or marked as arrived
 * `rayec_registration_arrivals( $id, $here, $before, $places )` — when the number of a booking's places at the door changes
 * `rayec_send_reminder` and `rayec_reminder_hours` — take over or retime the day-before reminder
@@ -342,7 +343,8 @@ The address lookup and the maps are provided by the OpenStreetMap Foundation: [t
 * ⏰ **A reminder the day before**, on by default for every event that takes bookings; switch it off in the event's Bookings tab.
 * 📣 **Live event status** — everyone booked on a coming date is emailed when an event is cancelled, postponed, moved online or put back, and bookings follow a date that moves.
 * 🚪 **Who is coming** — add someone by hand, email the people booked, a CSV, a printable door list, and check-in by name on a phone, opened from a QR code, including part of a booking ("2 of 3 here").
-* 📊 **Booking now** on the dashboard's home screen, and the next date's figures at the top of each event's Bookings tab.
+* 👥 **A People tab** in the event drawer for Who is coming, apart from the booking settings. Large events stay manageable: search by name or email, filters (coming, arrived, waiting list, access needs, cancelled), one line per person until opened, and 25 people per date at a time with "Show more".
+* 📊 **Booking now** on the dashboard's home screen, and the next date's figures at the top of each event's People tab.
 * 📄 **The event page** — Good to know, directions by travel mode, access at the event itself, About the organiser, and More events like this.
 * 🏷️ **Organisers** get a logo, a few words about them, and a calendar feed of their own events.
 * 🧩 **Two new blocks**, Event registration and My bookings, and style settings on every block.

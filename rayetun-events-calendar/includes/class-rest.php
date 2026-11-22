@@ -1018,7 +1018,7 @@ class Rest {
 		ksort( $dates );
 		foreach ( $dates as $start => $date ) {
 			$dates[ $start ]['check_in'] = Check_In::is_open( $event, (string) $start ) ? Check_In::url( (int) $event['id'], (string) $start ) : '';
-			// For the overview at the top of the Bookings tab.
+			// For the overview at the top of the People tab.
 			$dates[ $start ]['days'] = $date['upcoming'] ? Overview::days_to_go( $event, (string) $start ) : null;
 		}
 
@@ -1164,7 +1164,7 @@ class Rest {
 	 */
 	public static function registration_view( object $row ): array {
 		$data = json_decode( (string) $row->data, true );
-		return array(
+		$view = array(
 			'id'      => (int) $row->id,
 			'start'   => (string) $row->occurrence_start,
 			'name'    => (string) $row->name,
@@ -1181,6 +1181,17 @@ class Rest {
 			'data'    => is_array( $data ) ? $data : array(),
 			'created' => get_date_from_gmt( (string) $row->created_utc, (string) get_option( 'date_format', 'F j, Y' ) . ' ' . Plugin::time_format() ),
 		);
+
+		/**
+		 * Filters a registration as the dashboard sees it, in Who is coming
+		 * and wherever one booking is sent back after a change. Add-ons add
+		 * their own keys (Pro adds the booking's payment); keep the built-in ones.
+		 *
+		 * @param array<string, mixed> $view Registration for the dashboard.
+		 * @param object               $row  Registration row.
+		 */
+		$filtered = apply_filters( 'rayec_registration_view', $view, $row );
+		return is_array( $filtered ) ? array_merge( $filtered, array_intersect_key( $view, array( 'id' => 1 ) ) ) : $view;
 	}
 
 	/**

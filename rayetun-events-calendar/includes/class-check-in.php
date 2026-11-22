@@ -497,7 +497,7 @@ class Check_In {
 		if ( '' !== $start ) {
 			echo '<a href="' . esc_url( Door_List::url( (int) $event['id'], $start ) ) . '">' . esc_html__( 'Printable door list', 'rayetun-events-calendar' ) . '</a>';
 		}
-		echo '<a href="' . esc_url( admin_url( 'admin.php?page=rayec#/events/' . (int) $event['id'] . '/bookings' ) ) . '">' . esc_html__( 'Back to the dashboard', 'rayetun-events-calendar' ) . '</a>';
+		echo '<a href="' . esc_url( admin_url( 'admin.php?page=rayec#/events/' . (int) $event['id'] . '/people' ) ) . '">' . esc_html__( 'Back to the dashboard', 'rayetun-events-calendar' ) . '</a>';
 		echo '</footer>';
 
 		wp_print_scripts( 'rayec-check-in' );

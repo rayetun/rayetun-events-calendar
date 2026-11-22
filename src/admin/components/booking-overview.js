@@ -149,7 +149,7 @@ export function Figures( { booked, capacity, days, underWay } ) {
 
 /**
  * One card on the home screen: the event's image, its date and town, then
- * the figures. The whole card opens the event on its Bookings tab.
+ * the figures. The whole card opens the event on its People tab.
  *
  * @param {Object} props
  * @param {Object} props.item Figures from the dashboard's "bookings".
@@ -195,7 +195,7 @@ function Card( { item } ) {
 					<button
 						type="button"
 						onClick={ () =>
-							openEvent( { id: item.event_id, tab: 'bookings' } )
+							openEvent( { id: item.event_id, tab: 'people' } )
 						}
 					>
 						{ item.title }
@@ -246,7 +246,7 @@ export default function BookingOverview( { items } ) {
 }
 
 /**
- * The next date's figures at the top of the drawer's Bookings tab, worked
+ * The next date's figures at the top of the drawer's People tab, worked
  * out from the list of bookings so they follow every change made in Who is
  * coming, and from the places as set in the tab, saved or not.
  *

@@ -1,4 +1,4 @@
-import { useRef } from '@wordpress/element';
+import { useEffect, useRef } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 /**
@@ -15,6 +15,23 @@ import { __, _n, sprintf } from '@wordpress/i18n';
  */
 export default function DrawerTabs( { tabs, current, onChange } ) {
 	const refs = useRef( {} );
+
+	// The chosen tab is always in sight: on a narrow screen the strip
+	// scrolls sideways, and the drawer can open on its last tab.
+	useEffect( () => {
+		const button = refs.current[ current ];
+		const strip = button && button.parentNode;
+		if ( ! strip || strip.scrollWidth <= strip.clientWidth ) {
+			return;
+		}
+		const tab = button.getBoundingClientRect();
+		const box = strip.getBoundingClientRect();
+		if ( tab.right > box.right ) {
+			strip.scrollLeft += tab.right - box.right + 24;
+		} else if ( tab.left < box.left ) {
+			strip.scrollLeft -= box.left - tab.left + 24;
+		}
+	}, [ current, tabs.length ] );
 
 	const onKeyDown = ( event, index ) => {
 		const steps = { ArrowRight: 1, ArrowLeft: -1 };

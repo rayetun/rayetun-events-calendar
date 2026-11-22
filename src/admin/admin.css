@@ -1669,6 +1669,18 @@ html:has(body.rayec-app-screen) {
 	border-radius: 4px;
 }
 
+/* Five tabs on a phone: closer together, so People still shows. */
+@media (max-width: 420px) {
+	.rayec-dtabs {
+		gap: 0;
+	}
+
+	.rayec-dtabs__tab {
+		padding: 0 7px;
+		font-size: 13px;
+	}
+}
+
 .rayec-dtabs__count {
 	min-width: 20px;
 	padding: 1px 7px;
@@ -3136,6 +3148,168 @@ p.rayec-import__note {
 .rayec-attendee.is-cancelled .rayec-attendee__email {
 	color: var(--rayec-muted);
 	text-decoration: line-through;
+}
+
+/* The name opens the person's details: one line each in a long list. */
+.rayec-attendee__toggle {
+	display: inline-flex;
+	align-items: center;
+	align-self: flex-start;
+	gap: 4px;
+	min-height: 24px;
+	margin: 0;
+	padding: 0 4px 0 0;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+.rayec-attendee__toggle .rayec-icon {
+	flex: none;
+	color: var(--rayec-muted);
+	transition: transform 0.15s ease;
+}
+
+.rayec-attendee__toggle[aria-expanded="true"] .rayec-icon {
+	transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.rayec-attendee__toggle .rayec-icon {
+		transition: none;
+	}
+}
+
+.rayec-attendee__toggle:hover .rayec-attendee__name {
+	text-decoration: underline;
+}
+
+.rayec-attendee__toggle:focus-visible {
+	outline: 2px solid var(--rayec-primary);
+	outline-offset: 2px;
+}
+
+span.rayec-attendee__email {
+	color: var(--rayec-muted);
+}
+
+/* Big enough to tap without catching the name above it. */
+a.rayec-attendee__email {
+	align-self: flex-start;
+	line-height: 24px;
+}
+
+.rayec-attendee__more {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.rayec-attendee.is-open .rayec-attendee__more:not(:empty) {
+	margin-inline-start: 2px;
+	padding: 2px 0 2px 12px;
+	border-inline-start: 2px solid var(--rayec-border);
+}
+
+.rayec-attendee__more[hidden] {
+	display: none;
+}
+
+.rayec-attendee__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+/* Finding people: search, which people, and everyone's details. */
+.rayec-attendees__find {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px 12px;
+}
+
+.rayec-attendees__search {
+	flex: 1 1 220px;
+	min-width: 0;
+}
+
+.rayec-attendees__filters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.rayec-attendees .components-button.rayec-chip {
+	gap: 6px;
+	height: 30px;
+	padding: 0 6px 0 12px;
+	border: 1px solid var(--rayec-border);
+	border-radius: 999px;
+	background: var(--rayec-surface);
+	color: var(--rayec-text);
+	font-size: 12.5px;
+	font-weight: 600;
+	box-shadow: none;
+}
+
+.rayec-attendees .components-button.rayec-chip:hover:not(:disabled) {
+	border-color: var(--rayec-primary);
+	color: var(--rayec-primary-strong);
+}
+
+.rayec-attendees .components-button.rayec-chip.is-pressed,
+.rayec-attendees .components-button.rayec-chip.is-pressed:hover:not(:disabled) {
+	border-color: var(--rayec-primary);
+	background: var(--rayec-tint);
+	color: var(--rayec-primary-strong);
+}
+
+.rayec-attendees .components-button.rayec-chip:focus-visible {
+	box-shadow: 0 0 0 2px var(--rayec-surface), 0 0 0 4px var(--rayec-primary);
+}
+
+.rayec-chip__count {
+	min-width: 20px;
+	padding: 0 6px;
+	border-radius: 999px;
+	background: var(--rayec-canvas);
+	color: var(--rayec-body);
+	font-size: 11.5px;
+	line-height: 20px;
+	text-align: center;
+}
+
+.rayec-attendees .components-button.rayec-attendees__details.is-pressed,
+.rayec-attendees .components-button.rayec-attendees__details.is-pressed:hover:not(:disabled) {
+	background: var(--rayec-tint);
+	color: var(--rayec-primary-strong);
+}
+
+.rayec-attendees__found {
+	margin: 0;
+	color: var(--rayec-body);
+	font-size: 12.5px;
+}
+
+.rayec-attendees__result {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px 10px;
+}
+
+/* Kept in the page while empty, so what it says next is announced. */
+.rayec-attendees__result:has(.rayec-attendees__found:empty) {
+	margin-top: -14px;
+}
+
+.rayec-attendees .rayec-attendees__more {
+	align-self: flex-start;
 }
 
 /* The command palette: Ctrl or Cmd + K. */

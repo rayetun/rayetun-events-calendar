@@ -20,7 +20,7 @@ import DrawerTabs from './drawer-tabs';
 import GeneralTab from './drawer-general';
 import PlaceTab from './drawer-place';
 import DetailsTab from './drawer-details';
-import BookingsTab from './drawer-bookings';
+import BookingsTab, { PeopleTab } from './drawer-bookings';
 
 const RSVP_DEFAULTS = {
 	enabled: false,
@@ -84,8 +84,8 @@ const blank = ( defaults = {} ) => {
 	};
 };
 
-/** The tabs the drawer always has; add-on panels may name one of them. */
-const TAB_IDS = [ 'general', 'place', 'details', 'bookings' ];
+/** The drawer's own tabs; add-on panels may name one of them. */
+const TAB_IDS = [ 'general', 'place', 'details', 'bookings', 'people' ];
 
 /** Where the last tab used is remembered, per browser. */
 const TAB_KEY = 'rayec-drawer-tab';
@@ -178,7 +178,7 @@ export default function EventDrawer( { target, onClose } ) {
 		onClose();
 	};
 
-	// Bookings that came with the drawer, so the Bookings tab needn't ask again.
+	// Bookings that came with the drawer, so the People tab needn't ask again.
 	const [ registrations, setRegistrations ] = useState( null );
 
 	// One request brings the event, its bookings and every list the drawer
@@ -439,7 +439,7 @@ export default function EventDrawer( { target, onClose } ) {
 			.catch( ( e ) => setError( e.message ) );
 	};
 
-	// The four tabs, and any an add-on adds. New events start on General;
+	// The drawer's tabs, and any an add-on adds. New events start on General;
 	// the last tab used is remembered for the next event opened.
 	const [ tab, setTab ] = useState( () => {
 		if ( typeof target === 'object' && target.tab ) {
@@ -574,10 +574,6 @@ export default function EventDrawer( { target, onClose } ) {
 				{
 					id: 'bookings',
 					label: __( 'Bookings', 'rayetun-events-calendar' ),
-					count:
-						rsvp.enabled && event.id && booked !== null
-							? booked
-							: null,
 					render: () => (
 						<>
 							<BookingsTab drawer={ drawer } />
@@ -585,6 +581,27 @@ export default function EventDrawer( { target, onClose } ) {
 						</>
 					),
 				},
+				// Who is coming has a tab of its own once the event is saved
+				// and takes bookings: a list of hundreds would otherwise push
+				// the settings, and an add-on's tickets, far down the page.
+				...( rsvp.enabled && event.id
+					? [
+							{
+								id: 'people',
+								label: __(
+									'People',
+									'rayetun-events-calendar'
+								),
+								count: booked,
+								render: () => (
+									<>
+										<PeopleTab drawer={ drawer } />
+										{ addOnsFor( 'people' ) }
+									</>
+								),
+							},
+					  ]
+					: [] ),
 				...addOns
 					.filter( ( panel ) => ! TAB_IDS.includes( panel.tab ) )
 					.map( ( panel ) => ( {

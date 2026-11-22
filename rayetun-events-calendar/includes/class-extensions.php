@@ -64,6 +64,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  *                                      form links to the element with the ID rayec-rsvp-{event}-{field}.
  * - filter `rayec_confirmation_details` Lines of the confirmation email's details: ( $lines, $row, $event ).
  *
+ * Who is coming (extension API 5)
+ * - filter `rayec_registration_view`   A booking as the dashboard sees it: ( $view, $row ). Add your own
+ *                                      keys for `rayec.attendeeRowExtra` and `rayec.attendeeColumns`.
+ *
  * - filter `rayec_settings_defaults`   Defaults for an add-on's own settings keys.
  * - filter `rayec_sanitize_settings`   ( $current, $input ): copy an add-on's keys across, cleaned.
  *
@@ -74,7 +78,22 @@ if ( ! defined( 'ABSPATH' ) ) {
  *                                    screen to people who can change settings.
  * - filter `rayec.eventPayload`      Change the data sent when an event is saved from the drawer.
  * - filter `rayec.attendeeColumns`   Add columns to the attendee list: { key, label, value( registration ) }.
- * - filter `rayec.drawerPanels`      Sections in the event drawer: { key, title, render( { event, set } ) }.
+ *                                    Each shows under the person and in the CSV; `list: false` keeps it
+ *                                    to the CSV (API 5).
+ * - filter `rayec.attendeeRowExtra`  Something of an add-on's own in a person's details in Who is
+ *                                    coming (API 5): ( null, registration, { eventId, reload, notify,
+ *                                    badges } ). Return an element, or null. Call reload() after
+ *                                    changing a booking. `badges` is true where the row shows the
+ *                                    add-on's `rayec.attendeeBadges`, so they need not be repeated.
+ * - filter `rayec.attendeeBadges`    Short labels beside a person's status in Who is coming (API 5):
+ *                                    ( [], registration, { eventId } ) → [ { key, label, tone } ], tone
+ *                                    being "good", "warn", "muted" or empty.
+ * - filter `rayec.attendeeFilters`   Ways to narrow Who is coming (API 5): { key, label,
+ *                                    test( registration ) }. Shown only while someone matches.
+ * - filter `rayec.drawerPanels`      Sections in the event drawer: { key, title, tab, render( { event,
+ *                                    set } ) }. `tab` places it at the end of one of the drawer's tabs:
+ *                                    general, place, details, bookings (the booking settings) or people
+ *                                    (Who is coming, API 5). Without one it gets a tab of its own.
  *                                    Save their fields with `rayec.eventPayload`.
  * - filter `rayec.settingsFields`    Fields on the Settings screen: { key, label, help, render( props ) },
  *                                    given { form, set }. They save with the rest; clean them in PHP.

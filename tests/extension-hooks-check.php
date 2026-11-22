@@ -74,7 +74,7 @@ $check  = static function ( string $what, bool $ok, string $detail = '' ) use ( 
 };
 
 echo "\nThe version of the hooks\n";
-$check( 'RAYEC_EXTENSION_API is 4', defined( 'RAYEC_EXTENSION_API' ) && 4 === RAYEC_EXTENSION_API );
+$check( 'RAYEC_EXTENSION_API is 5', defined( 'RAYEC_EXTENSION_API' ) && 5 === RAYEC_EXTENSION_API );
 
 /*
  * Dates rebuilt.
@@ -347,6 +347,39 @@ add_filter( 'rayec_registration_places_field', $probe );
 $card = Registrations::render( Event::get( $single ), null );
 remove_filter( 'rayec_registration_places_field', $probe );
 $check( 'it is asked even when one person books one place, with nothing to replace', '' === $asked && false !== strpos( $card, 'addon-places' ) );
+
+/*
+ * Who is coming (API 5).
+ */
+echo "\nWho is coming (API 5)\n";
+$fine = null;
+foreach ( Registrations::for_event( $shop ) as $one ) {
+	if ( 'fine@example.com' === $one->email ) {
+		$fine = $one;
+	}
+}
+$addon = static function ( $view, $row ) {
+	$view['addon_paid'] = 'Paid for ' . $row->email;
+	$view['id']         = 999999;
+	return $view;
+};
+add_filter( 'rayec_registration_view', $addon, 10, 2 );
+$view = $fine ? RayEtun\EventsCalendar\Rest::registration_view( $fine ) : array();
+remove_filter( 'rayec_registration_view', $addon, 10 );
+$check( 'rayec_registration_view can add to a booking in the dashboard', 'Paid for fine@example.com' === ( $view['addon_paid'] ?? '' ) );
+$check( 'but cannot change which booking it is', $fine && (int) ( $view['id'] ?? 0 ) === (int) $fine->id );
+$check( 'and the built-in keys stay', isset( $view['name'], $view['status'], $view['places'] ) );
+add_filter( 'rayec_registration_view', '__return_false' );
+$view = $fine ? RayEtun\EventsCalendar\Rest::registration_view( $fine ) : array();
+remove_filter( 'rayec_registration_view', '__return_false' );
+$check( 'a filter returning nonsense leaves the booking as it was', 'fine@example.com' === ( $view['email'] ?? '' ) );
+
+// The JavaScript side, as built: the hooks Pro uses, and the People tab.
+$built = (string) file_get_contents( RAYEC_DIR . 'build/admin.js' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local build file.
+foreach ( array( 'rayec.attendeeRowExtra', 'rayec.attendeeBadges', 'rayec.attendeeFilters' ) as $hook ) {
+	$check( "the dashboard offers {$hook}", false !== strpos( $built, $hook ) );
+}
+$check( 'Who is coming has a tab of its own, which add-on panels can name', false !== strpos( $built, '"people"' ) && false !== strpos( $built, 'rayec-person-' ) );
 
 /*
  * Tidy up.

@@ -531,7 +531,7 @@ class Courses {
 		}
 		$lines[] = '';
 		/* translators: %s: web address. */
-		$lines[] = sprintf( __( 'Everyone registered: %s', 'rayetun-events-calendar' ), admin_url( 'admin.php?page=' . Admin::PAGE_SLUG . '#/events/' . (int) $event['id'] . '/bookings' ) );
+		$lines[] = sprintf( __( 'Everyone registered: %s', 'rayetun-events-calendar' ), admin_url( 'admin.php?page=' . Admin::PAGE_SLUG . '#/events/' . (int) $event['id'] . '/people' ) );
 
 		$subject = 'new' === $what
 			/* translators: %s: event title. */

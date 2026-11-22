@@ -1293,7 +1293,7 @@ class Registrations {
 			: sprintf( _n( '%d place is now taken on this date.', '%d places are now taken on this date.', $held, 'rayetun-events-calendar' ), $held );
 		$lines[] = '';
 		/* translators: %s: web address. */
-		$lines[] = sprintf( __( 'Everyone registered: %s', 'rayetun-events-calendar' ), admin_url( 'admin.php?page=' . Admin::PAGE_SLUG . '#/events/' . (int) $event['id'] . '/bookings' ) );
+		$lines[] = sprintf( __( 'Everyone registered: %s', 'rayetun-events-calendar' ), admin_url( 'admin.php?page=' . Admin::PAGE_SLUG . '#/events/' . (int) $event['id'] . '/people' ) );
 
 		$subject = 'new' === $what
 			/* translators: 1: event title, 2: date and time. */

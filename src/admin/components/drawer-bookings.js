@@ -11,15 +11,38 @@ import { NextDateOverview } from './booking-overview';
 import RegistrationTiming from './registration-timing';
 
 /**
- * The Bookings tab: whether the event takes registrations, how, and who is coming.
+ * The People tab: the next date's figures and who is coming. Kept apart
+ * from the settings so a long list never pushes them, or an add-on's
+ * tickets, out of reach.
+ *
+ * @param {Object} props
+ * @param {Object} props.drawer What the drawer holds: the event, its setters and the lists it loaded.
+ */
+export function PeopleTab( { drawer } ) {
+	const { event, rsvp, registrations, onCount } = drawer;
+	// The list as Who is coming has it, so the overview follows its changes.
+	const [ list, setList ] = useState( registrations );
+	return (
+		<>
+			<NextDateOverview list={ list } capacity={ rsvp.capacity } />
+			<Attendees
+				eventId={ event.id }
+				initial={ registrations }
+				onCount={ onCount }
+				onData={ setList }
+			/>
+		</>
+	);
+}
+
+/**
+ * The Bookings tab: whether the event takes registrations, and how.
  *
  * @param {Object} props
  * @param {Object} props.drawer What the drawer holds: the event, its setters and the lists it loaded.
  */
 export default function BookingsTab( { drawer } ) {
-	const { event, rrule, rsvp, setRsvp, registrations, onCount } = drawer;
-	// The list as Who is coming has it, so the overview follows its changes.
-	const [ list, setList ] = useState( registrations );
+	const { event, rrule, rsvp, setRsvp } = drawer;
 
 	// A course needs dates that come to an end: a repeat with a last date
 	// or a number of times, or a fixed list of extra dates.
@@ -45,9 +68,6 @@ export default function BookingsTab( { drawer } ) {
 	}
 	return (
 		<>
-			{ event.id > 0 && rsvp.enabled && (
-				<NextDateOverview list={ list } capacity={ rsvp.capacity } />
-			) }
 			<ToggleControl
 				__nextHasNoMarginBottom
 				label={ __( 'Take registrations', 'rayetun-events-calendar' ) }
@@ -222,14 +242,6 @@ export default function BookingsTab( { drawer } ) {
 						/>
 					) }
 				</div>
-			) }
-			{ event.id > 0 && rsvp.enabled && (
-				<Attendees
-					eventId={ event.id }
-					initial={ registrations }
-					onCount={ onCount }
-					onData={ setList }
-				/>
 			) }
 		</>
 	);
