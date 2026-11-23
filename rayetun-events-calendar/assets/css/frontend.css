@@ -5,13 +5,51 @@
  * on light and dark themes alike; the brand colour is used for accents only.
  */
 
+/* ------------------------------------------------------------------ Base
+ * Everything the plugin draws carries a class starting "rayec-". These few
+ * rules travel with it, so the calendar, the event page and every block keep
+ * their shape in any theme, whether it resets the page or not: borders and
+ * padding inside the width, images and fields no wider than their box, long
+ * words and addresses wrapped instead of pushed past the edge of a phone.
+ * One attribute selector each, the weight of a single class, and placed
+ * first, so every rule of the plugin's own that follows still wins.
+ */
+[class*="rayec-"],
+[class*="rayec-"] *,
+[class*="rayec-"] *::before,
+[class*="rayec-"] *::after {
+	box-sizing: border-box;
+}
+
+[class*="rayec-"] {
+	overflow-wrap: break-word;
+}
+
+[class*="rayec-"] :where(img, video, iframe, canvas, svg, input, select, textarea) {
+	max-width: 100%;
+}
+
+[class*="rayec-"] :where(img, video) {
+	height: auto;
+}
+
 .rayec-cal,
 .rayec-single {
 	--rayec-accent: #0f766e;
 	--rayec-accent-strong: #115e59;
+	/* The accent as text, pulled a fifth of the way towards the text colour:
+	   darker on a light theme, lighter on a dark one, so it keeps 4.5:1 on a
+	   tinted background too (the plain accent is 4.1:1 on Twenty Twenty-One's
+	   mint). Resolved where it is used, against that element's own colour. */
+	--rayec-accent-text: color-mix(in srgb, var(--rayec-accent) 80%, currentColor);
 	--rayec-line: color-mix(in srgb, currentColor 16%, transparent);
 	--rayec-soft: color-mix(in srgb, currentColor 5%, transparent);
-	--rayec-muted: color-mix(in srgb, currentColor 70%, transparent);
+	/* 80%, not less: on a theme with a tinted background (Twenty Twenty-One's
+	   mint) 70% of the text colour falls below 4.5:1. */
+	--rayec-muted: color-mix(in srgb, currentColor 80%, transparent);
+	/* Small muted text that sits on a tint (a chip, a date badge) loses a
+	   little more, so it keeps 90% (OceanWP: 4.4:1 at 80%). */
+	--rayec-muted-tint: color-mix(in srgb, currentColor 90%, transparent);
 	--rayec-radius: 12px;
 	--rayec-chip: var(--rayec-accent);
 	--rayec-on-accent: #fff;
@@ -119,11 +157,6 @@
 .rayec-cal {
 	position: relative;
 	container-type: inline-size;
-}
-
-.rayec-cal *,
-.rayec-single * {
-	box-sizing: border-box;
 }
 
 .rayec-sr {
@@ -449,7 +482,7 @@
 
 .rayec-chip__time {
 	display: block;
-	color: var(--rayec-muted);
+	color: var(--rayec-muted-tint);
 	font-size: 0.92em;
 	white-space: nowrap;
 }
@@ -541,7 +574,7 @@
 }
 
 .rayec-pv__when {
-	color: var(--rayec-accent);
+	color: var(--rayec-accent-text);
 	font-size: 0.78em;
 	font-weight: 700;
 }
@@ -761,7 +794,7 @@
 }
 
 .rayec-item__dow {
-	color: var(--rayec-accent);
+	color: var(--rayec-accent-text);
 	font-size: 0.7em;
 	font-weight: 700;
 	letter-spacing: 0.08em;
@@ -902,16 +935,16 @@
 	container: rayec-event / inline-size;
 }
 
-/* Some classic themes widen .alignwide with fixed negative margins at every
-   screen size (Hello Elementor: margin-inline: -80px), which pushes the page
-   past the edge of a phone, and of a laptop narrower than the content plus
-   that room. Below 1320px the wrapper keeps to the content's own width; the
-   booking box still shows beside the text wherever that width allows it. */
-@media (max-width: 1319px) {
-	.rayec-event-layout.alignwide {
-		max-width: 100%;
-		margin-inline: 0;
-	}
+/* The wrapper sizes itself and uses no theme class: the site's wide width
+   where the theme has one, and never more than the space it is given. Two
+   classes, so it outranks a block theme's constrained layout, which would
+   otherwise hold it to the reading width. A theme that gives .alignwide
+   fixed negative margins (Hello Elementor: -80px at every width) no longer
+   reaches it at all. */
+.rayec-event-layout.rayec-event-layout {
+	width: 100%;
+	max-width: min(100%, var(--wp--style--global--wide-size, 100%));
+	margin-inline: auto;
 }
 
 /* The wrapper is wide only to make room for the box; the description keeps
@@ -1076,7 +1109,7 @@
 	flex: 0 0 auto;
 	margin-top: 0.2em;
 	margin-top: calc((1lh - 16px) / 2);
-	color: var(--rayec-accent);
+	color: var(--rayec-accent-text);
 }
 
 .rayec-fact__note a {
@@ -1209,7 +1242,7 @@
 .rayec-access .rayec-ico {
 	width: 13px;
 	height: 13px;
-	color: var(--rayec-accent);
+	color: var(--rayec-accent-text);
 }
 
 .rayec-map {
@@ -1281,7 +1314,7 @@
 
 .rayec-dates li a:hover,
 .rayec-dates li a:focus-visible {
-	color: var(--rayec-accent);
+	color: var(--rayec-accent-text);
 }
 
 .rayec-dates li a:hover span:first-child,
@@ -1297,7 +1330,7 @@
 }
 
 .rayec-dates li a:hover .rayec-dates__go {
-	color: var(--rayec-accent);
+	color: var(--rayec-accent-text);
 }
 
 /* Small screens and high zoom: the grid becomes an agenda of the days that have events. */
@@ -1312,7 +1345,7 @@
 	align-items: center;
 	gap: 6px;
 	padding: 6px 2px;
-	color: var(--rayec-accent);
+	color: var(--rayec-accent-text);
 	font-weight: 600;
 	cursor: pointer;
 }
@@ -1378,7 +1411,7 @@
 .rayec-cal__active a:hover,
 .rayec-cal__active a:focus-visible {
 	border-color: var(--rayec-accent);
-	color: var(--rayec-accent);
+	color: var(--rayec-accent-text);
 }
 
 /* Week grid */
@@ -1510,7 +1543,7 @@
 
 .rayec-mini__nav:hover {
 	border-color: var(--rayec-accent);
-	color: var(--rayec-accent);
+	color: var(--rayec-accent-text);
 }
 
 .rayec-mini__grid {
@@ -1563,7 +1596,9 @@
 
 .rayec-mini__grid td.has-events > a {
 	background: color-mix(in srgb, var(--rayec-accent) 13%, transparent);
-	color: var(--rayec-accent);
+	/* The plain accent on its own tint, over a tinted theme background, falls
+	   just under 4.5:1. */
+	color: var(--rayec-accent-text);
 	font-weight: 700;
 }
 
@@ -1580,6 +1615,14 @@
 .rayec-mini__all {
 	margin: 10px 0 0;
 	font-size: 0.9em;
+}
+
+/* A link on its own line, so it needs a 24px target of its own: a theme
+   with a tight line height (Hello Elementor) left it 18px tall. */
+.rayec-mini__all a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 24px;
 }
 
 /* Upcoming events */
@@ -1621,7 +1664,7 @@
 }
 
 .rayec-up__mon {
-	color: var(--rayec-muted);
+	color: var(--rayec-muted-tint);
 	font-size: 0.68em;
 	font-weight: 700;
 	letter-spacing: 0.06em;
@@ -1717,7 +1760,7 @@
 	margin: 14px 0 0;
 	padding-top: 14px;
 	border-top: 1px solid var(--rayec-line);
-	color: var(--rayec-accent);
+	color: var(--rayec-accent-text);
 	font-size: 1.05em;
 	font-weight: 700;
 }
@@ -2125,7 +2168,7 @@
 	flex: 0 0 auto;
 	margin-top: 0.2em;
 	margin-top: calc((1lh - 16px) / 2);
-	color: var(--rayec-accent);
+	color: var(--rayec-accent-text);
 }
 
 /* The registration block: the same form, without the section rule above it. */
@@ -2198,7 +2241,7 @@
 
 .rayec-book__more summary {
 	cursor: pointer;
-	color: var(--rayec-accent);
+	color: var(--rayec-accent-text);
 	font-weight: 600;
 }
 
@@ -2512,7 +2555,7 @@
 	height: 2.5rem;
 	border-radius: min(12px, var(--rayec-radius));
 	background: color-mix(in srgb, var(--rayec-accent) 12%, transparent);
-	color: var(--rayec-accent);
+	color: var(--rayec-accent-text);
 }
 
 .rayec-detail__icon .rayec-ico {
@@ -2708,7 +2751,7 @@
 	height: 2.5rem;
 	border-radius: min(12px, var(--rayec-radius));
 	background: color-mix(in srgb, var(--rayec-accent) 12%, transparent);
-	color: var(--rayec-accent);
+	color: var(--rayec-accent-text);
 }
 
 .rayec-know__icon .rayec-ico {
@@ -2824,7 +2867,7 @@
 	flex: none;
 	width: 1.25rem;
 	height: 1.25rem;
-	color: var(--rayec-accent);
+	color: var(--rayec-accent-text);
 }
 
 .rayec-route__link:hover,
@@ -3078,7 +3121,7 @@
 }
 
 .rayec-explore a .rayec-ico:first-child {
-	color: var(--rayec-accent);
+	color: var(--rayec-accent-text);
 }
 
 .rayec-explore a .rayec-ico:last-child {
@@ -3263,7 +3306,7 @@
 .rayec-mine__when .rayec-ico,
 .rayec-mine__links .rayec-ico {
 	flex: none;
-	color: var(--rayec-accent);
+	color: var(--rayec-accent-text);
 }
 
 .rayec-mine__status {
@@ -3391,7 +3434,7 @@
 }
 
 .rayec-mine__more .rayec-ico {
-	color: var(--rayec-accent);
+	color: var(--rayec-accent-text);
 }
 
 /* On an event page opened from the link: the person's other events. */
@@ -3467,7 +3510,7 @@
 
 .rayec-host__initials {
 	background: color-mix(in srgb, var(--rayec-accent) 14%, transparent);
-	color: var(--rayec-accent);
+	color: var(--rayec-accent-text);
 	font-size: 1.35rem;
 	font-weight: 700;
 	letter-spacing: 0.02em;
@@ -3528,7 +3571,7 @@
 
 .rayec-host__contact .rayec-ico {
 	flex: none;
-	color: var(--rayec-accent);
+	color: var(--rayec-accent-text);
 }
 
 .rayec-host__foot {
@@ -3580,7 +3623,7 @@
 
 .rayec-host__follow > summary .rayec-ico {
 	flex: none;
-	color: var(--rayec-accent);
+	color: var(--rayec-accent-text);
 }
 
 .rayec-host__follow > summary:focus-visible {
@@ -3652,5 +3695,20 @@
 
 .rayec-manage__cal-link .rayec-ico {
 	flex: none;
-	color: var(--rayec-accent);
+	color: var(--rayec-accent-text);
+}
+
+/* The block sidebar in the editor: a colour pair under 4.5:1, and "Copied". */
+.rayec-contrast-warning {
+	margin: 0 0 16px;
+	color: #8a2424;
+	font-weight: 600;
+}
+
+.rayec-copied:empty {
+	display: none;
+}
+
+.rayec-copied {
+	margin: 8px 0 0;
 }

@@ -73,7 +73,7 @@ class Door_List {
 		// Names and access needs: keep the page out of search engines and caches.
 		header( 'X-Robots-Tag: noindex, nofollow' );
 
-		wp_register_style( 'rayec-door-list', RAYEC_URL . 'assets/css/door-list.css', array(), RAYEC_VERSION );
+		wp_register_style( 'rayec-door-list', RAYEC_URL . 'assets/css/door-list.css', array(), Plugin::asset_version( 'assets/css/door-list.css' ) );
 		wp_register_script( 'rayec-door-list', false, array(), RAYEC_VERSION, true );
 		wp_add_inline_script( 'rayec-door-list', 'document.querySelectorAll(".rayec-door__print").forEach(function(b){b.hidden=false;b.addEventListener("click",function(){window.print();});});' );
 

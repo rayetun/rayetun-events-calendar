@@ -92,7 +92,7 @@ final class My_Bookings {
 	}
 
 	/**
-	 * ID of a published page with the My bookings block or shortcode.
+	 * ID of a published page with the My bookings block, shortcode or widget.
 	 *
 	 * @return int 0 when there is none.
 	 */
@@ -102,15 +102,7 @@ final class My_Bookings {
 			return (int) $cached;
 		}
 
-		global $wpdb;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one lookup, cached in a transient below.
-		$id = (int) $wpdb->get_var(
-			$wpdb->prepare(
-				"SELECT ID FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_type IN ('page','post') AND ( post_content LIKE %s OR post_content LIKE %s ) ORDER BY ID ASC LIMIT 1",
-				'%' . $wpdb->esc_like( '<!-- wp:rayec/my-bookings' ) . '%',
-				'%' . $wpdb->esc_like( '[rayec_my_bookings' ) . '%'
-			)
-		);
+		$id = Plugin::page_with( 'rayec/my-bookings', 'rayec_my_bookings' );
 		set_transient( 'rayec_my_bookings_page', $id, HOUR_IN_SECONDS );
 		return $id;
 	}

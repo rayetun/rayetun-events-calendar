@@ -45,12 +45,11 @@ class Blocks {
 	 * @return void
 	 */
 	public static function register(): void {
-		$debug = defined( 'WP_DEBUG' ) && WP_DEBUG;
 		wp_register_script(
 			'rayec-countdown',
 			RAYEC_URL . 'assets/js/countdown.js',
 			array( 'wp-i18n' ),
-			$debug ? (string) filemtime( RAYEC_DIR . 'assets/js/countdown.js' ) : RAYEC_VERSION,
+			Plugin::asset_version( 'assets/js/countdown.js' ),
 			array(
 				'in_footer' => true,
 				'strategy'  => 'defer',
@@ -263,11 +262,12 @@ class Blocks {
 
 		$atts = shortcode_atts(
 			array(
-				'category' => 0,
-				'accent'   => '',
-				'corners'  => '',
+				'category'   => 0,
+				'accent'     => '',
+				'corners'    => '',
+				'accentText' => '',
 			),
-			is_array( $atts ) ? $atts : array(),
+			Frontend::look_aliases( $atts ),
 			'rayec_mini_calendar'
 		);
 		wp_enqueue_style( 'rayec-frontend' );
@@ -409,13 +409,14 @@ class Blocks {
 	public static function render_upcoming( $atts ): string {
 		$atts = shortcode_atts(
 			array(
-				'category' => 0,
-				'count'    => 5,
-				'images'   => false,
-				'accent'   => '',
-				'corners'  => '',
+				'category'   => 0,
+				'count'      => 5,
+				'images'     => false,
+				'accent'     => '',
+				'corners'    => '',
+				'accentText' => '',
 			),
-			is_array( $atts ) ? $atts : array(),
+			Frontend::look_aliases( $atts ),
 			'rayec_upcoming'
 		);
 		wp_enqueue_style( 'rayec-frontend' );
@@ -515,12 +516,13 @@ class Blocks {
 		$atts = self::event_attribute( $atts );
 		$atts = shortcode_atts(
 			array(
-				'category' => 0,
-				'eventId'  => 0,
-				'accent'   => '',
-				'corners'  => '',
+				'category'   => 0,
+				'eventId'    => 0,
+				'accent'     => '',
+				'corners'    => '',
+				'accentText' => '',
 			),
-			is_array( $atts ) ? $atts : array(),
+			Frontend::look_aliases( $atts ),
 			'rayec_countdown'
 		);
 		wp_enqueue_style( 'rayec-frontend' );
@@ -657,5 +659,52 @@ class Blocks {
 	 */
 	private static function yes( $value ): bool {
 		return is_bool( $value ) ? $value : ! in_array( strtolower( (string) $value ), array( '0', 'no', 'false', 'off' ), true );
+	}
+
+	/**
+	 * Event categories, as options for a page builder's select control.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function category_options(): array {
+		$options = array( '0' => __( 'All categories', 'rayetun-events-calendar' ) );
+		$terms   = get_terms(
+			array(
+				'taxonomy'   => Post_Types::CATEGORY,
+				'hide_empty' => false,
+				'number'     => 100,
+			)
+		);
+		if ( is_array( $terms ) ) {
+			foreach ( $terms as $term ) {
+				$options[ (string) $term->term_id ] = $term->name;
+			}
+		}
+		return $options;
+	}
+
+	/**
+	 * Published events, as options for a page builder's select control.
+	 *
+	 * @param string $none Label for the first option, which stands for no event chosen.
+	 * @return array<string, string>
+	 */
+	public static function event_options( string $none ): array {
+		$options = array( '0' => $none );
+		$events  = get_posts(
+			array(
+				'post_type'        => Post_Types::EVENT,
+				'post_status'      => 'publish',
+				'numberposts'      => 100,
+				'orderby'          => 'title',
+				'order'            => 'ASC',
+				'suppress_filters' => false,
+			)
+		);
+		foreach ( $events as $event ) {
+			$title                          = get_the_title( $event );
+			$options[ (string) $event->ID ] = '' !== $title ? wp_strip_all_tags( $title ) : __( '(no title)', 'rayetun-events-calendar' );
+		}
+		return $options;
 	}
 }

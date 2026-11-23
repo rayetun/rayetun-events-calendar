@@ -3773,3 +3773,10 @@ a.rayec-attendee__email {
 	min-width: 0;
 	min-height: 36px;
 }
+
+/* A colour pair that does not reach 4.5:1, said beside the picker. */
+.rayec-warning {
+	margin: 8px 0 0;
+	color: #8a2424;
+	font-weight: 600;
+}

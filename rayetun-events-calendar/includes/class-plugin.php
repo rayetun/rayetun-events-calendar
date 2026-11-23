@@ -43,6 +43,8 @@ class Plugin {
 		Migrate::init();
 		Subscriptions::init();
 		Ics::init();
+		Elementor::init();
+		WPBakery::init();
 
 		Editor::init();
 
@@ -84,6 +86,9 @@ class Plugin {
 			'events_slug'       => 'events',
 			'show_past'         => false,
 			'theme'             => 'inherit',
+			// The site's accent and the text on it; empty keeps the calendar's teal and works the text out.
+			'accent'            => '',
+			'accent_text'       => '',
 			'map_mode'          => 'ask',
 			// Where the travel-mode buttons open directions; only links, nothing loads until pressed.
 			'directions'        => 'google',
@@ -159,6 +164,11 @@ class Plugin {
 		if ( isset( $input['theme'] ) && in_array( $input['theme'], array( 'inherit', 'light', 'dark', 'system', 'contrast' ), true ) ) {
 			$current['theme'] = $input['theme'];
 		}
+		foreach ( array( 'accent', 'accent_text' ) as $colour ) {
+			if ( isset( $input[ $colour ] ) ) {
+				$current[ $colour ] = (string) sanitize_hex_color( (string) $input[ $colour ] );
+			}
+		}
 		if ( isset( $input['map_mode'] ) && in_array( $input['map_mode'], array( 'ask', 'static', 'text' ), true ) ) {
 			$current['map_mode'] = $input['map_mode'];
 		}
@@ -227,5 +237,45 @@ class Plugin {
 	public static function time_format(): string {
 		$format = (string) self::setting( 'time_format' );
 		return '' !== $format ? $format : (string) get_option( 'time_format', 'g:i a' );
+	}
+
+	/**
+	 * The first published page (or post) that shows one of the plugin's
+	 * blocks, however it was placed: as the block, as its shortcode, or as
+	 * the Elementor widget, which is named after the block ("rayec/calendar"
+	 * is the widget "rayec-calendar") and kept in Elementor's own page data.
+	 *
+	 * Not cached here; each caller keeps the answer in a transient.
+	 *
+	 * @param string $block     Block name, such as "rayec/calendar".
+	 * @param string $shortcode Shortcode, such as "rayec_calendar".
+	 * @return int 0 when there is none.
+	 */
+	public static function page_with( string $block, string $shortcode ): int {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One lookup; the callers cache it in a transient.
+		return (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT p.ID FROM {$wpdb->posts} p WHERE p.post_status = 'publish' AND p.post_type IN ('page','post') AND ( p.post_content LIKE %s OR p.post_content LIKE %s OR EXISTS ( SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = '_elementor_data' AND m.meta_value LIKE %s ) ) ORDER BY p.ID ASC LIMIT 1",
+				'%' . $wpdb->esc_like( '<!-- wp:' . $block ) . '%',
+				'%' . $wpdb->esc_like( '[' . $shortcode ) . '%',
+				'%' . $wpdb->esc_like( '"widgetType":"' . str_replace( '/', '-', $block ) . '"' ) . '%'
+			)
+		);
+	}
+
+	/**
+	 * The version to put on a stylesheet or script URL.
+	 *
+	 * The plugin's version and the file's last change together, so a browser,
+	 * a caching plugin or a CDN in front of the site fetches the file again
+	 * whenever it changes, even when an update keeps the same version number.
+	 *
+	 * @param string $file Path inside the plugin, such as "assets/css/frontend.css".
+	 * @return string
+	 */
+	public static function asset_version( string $file ): string {
+		$time = @filemtime( RAYEC_DIR . $file ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A missing file still gets the plugin version.
+		return false === $time ? RAYEC_VERSION : RAYEC_VERSION . '.' . $time;
 	}
 }

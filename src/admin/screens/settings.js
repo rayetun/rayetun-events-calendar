@@ -2,6 +2,7 @@ import { useState, useEffect } from '@wordpress/element';
 import {
 	BaseControl,
 	Button,
+	ColorPalette,
 	ExternalLink,
 	SelectControl,
 	TextControl,
@@ -44,6 +45,55 @@ export const BOOKING_LAYOUTS = [
 		value: 'split',
 	},
 ];
+
+/** Suggested accents, each at least 4.5:1 with white; any other can be picked. */
+const ACCENTS = [
+	{ name: __( 'Teal', 'rayetun-events-calendar' ), color: '#0f766e' },
+	{ name: __( 'Blue', 'rayetun-events-calendar' ), color: '#1d4ed8' },
+	{ name: __( 'Purple', 'rayetun-events-calendar' ), color: '#6d28d9' },
+	{ name: __( 'Raspberry', 'rayetun-events-calendar' ), color: '#b4235a' },
+	{ name: __( 'Rust', 'rayetun-events-calendar' ), color: '#b4400a' },
+	{ name: __( 'Ink', 'rayetun-events-calendar' ), color: '#1f2937' },
+];
+
+const BUTTON_TEXTS = [
+	{ name: __( 'White', 'rayetun-events-calendar' ), color: '#ffffff' },
+	{ name: __( 'Near black', 'rayetun-events-calendar' ), color: '#111111' },
+];
+
+/**
+ * The WCAG contrast ratio of two colours given as #rgb or #rrggbb.
+ *
+ * @param {string} one Colour.
+ * @param {string} two Colour.
+ * @return {number} From 1 to 21; 21 when either is missing.
+ */
+function contrastRatio( one, two ) {
+	const light = ( hex ) => {
+		let h = String( hex ).replace( '#', '' );
+		if ( h.length === 3 ) {
+			h = h
+				.split( '' )
+				.map( ( c ) => c + c )
+				.join( '' );
+		}
+		return [ 0, 2, 4 ]
+			.map( ( i ) => parseInt( h.slice( i, i + 2 ), 16 ) / 255 )
+			.map( ( c ) =>
+				c <= 0.04045 ? c / 12.92 : ( ( c + 0.055 ) / 1.055 ) ** 2.4
+			)
+			.reduce(
+				( sum, c, i ) => sum + ( c * [ 0.2126, 0.7152, 0.0722 ][ i ] ),
+				0
+			);
+	};
+	if ( ! one || ! two ) {
+		return 21;
+	}
+	const a = light( one ) + 0.05;
+	const b = light( two ) + 0.05;
+	return Math.max( a, b ) / Math.min( a, b );
+}
 
 export default function Settings() {
 	const { notify, refresh } = useApp();
@@ -267,6 +317,66 @@ export default function Settings() {
 					onChange={ ( value ) => set( { theme: value } ) }
 				/>
 			),
+		},
+		{
+			key: 'accent',
+			label: __( 'Accent colour', 'rayetun-events-calendar' ),
+			help: __(
+				'For buttons, icons and the places bar everywhere: the event page, the calendar and every block. Empty keeps the calendar’s teal. A block can still choose its own. The dark and high-contrast looks keep their own colours.',
+				'rayetun-events-calendar'
+			),
+			render: ( { label, help } ) => (
+				<BaseControl __nextHasNoMarginBottom help={ help }>
+					<BaseControl.VisualLabel>{ label }</BaseControl.VisualLabel>
+					<ColorPalette
+						colors={ ACCENTS }
+						value={ form.accent || undefined }
+						enableAlpha={ false }
+						onChange={ ( value ) => set( { accent: value || '' } ) }
+					/>
+				</BaseControl>
+			),
+		},
+		{
+			key: 'accent_text',
+			label: __( 'Button text colour', 'rayetun-events-calendar' ),
+			help: __(
+				'The text on accent-coloured buttons and badges. Empty picks white or near-black, whichever reads better on the accent.',
+				'rayetun-events-calendar'
+			),
+			render: ( { label, help } ) => {
+				const ratio = contrastRatio(
+					form.accent || '#0f766e',
+					form.accent_text || ''
+				);
+				return (
+					<BaseControl __nextHasNoMarginBottom help={ help }>
+						<BaseControl.VisualLabel>
+							{ label }
+						</BaseControl.VisualLabel>
+						<ColorPalette
+							colors={ BUTTON_TEXTS }
+							value={ form.accent_text || undefined }
+							enableAlpha={ false }
+							onChange={ ( value ) =>
+								set( { accent_text: value || '' } )
+							}
+						/>
+						{ form.accent_text && ratio < 4.5 && (
+							<p className="rayec-warning" role="status">
+								{ sprintf(
+									/* translators: %s: contrast ratio, such as 2.8. */
+									__(
+										'This text is hard to read on the accent: %s:1, and at least 4.5:1 is needed. Choose a lighter or darker one, or leave it empty.',
+										'rayetun-events-calendar'
+									),
+									ratio.toFixed( 1 )
+								) }
+							</p>
+						) }
+					</BaseControl>
+				);
+			},
 		},
 		{
 			key: 'map_mode',

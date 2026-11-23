@@ -32,6 +32,7 @@ Scheduling is typed, not clicked: write *"Yoga every Tue and Thu at 6pm until Ju
 * ♿ **Accessibility Guard** — 21 checks on every event, each with a plain-English fix
 * 🏛️ **Venues, organisers, speakers and programmes** — with rooms inside venues and real access details
 * 🧩 **Six blocks and six shortcodes**, four block patterns, and block bindings
+* 🧱 **Elementor widgets and WPBakery elements** for all six, with the builder's own controls
 * 📥 **Import** — iCalendar feeds, `.ics` files, CSV spreadsheets, and a migration from The Events Calendar
 * 📤 **Export and subscribe** — iCalendar feeds, Google Calendar, Outlook, Apple Calendar, per-event `.ics`
 * 🔍 **SEO** — `Event` JSON-LD structured data, an events sitemap, Open Graph and Twitter tags
@@ -119,7 +120,7 @@ Switch on **Take registrations** for an event and its page gains a booking card.
 
 = 🧩 Blocks, shortcodes and patterns =
 
-Every block works as a shortcode too, so the Classic Editor, page builders, widget areas and theme templates are all covered.
+Every block works as a shortcode too, so the Classic Editor, page builders, widget areas and theme templates are all covered. With Elementor active, all six are Elementor widgets as well, under **Events Calendar** in the widget panel, with the same settings as the block and Elementor's own text, spacing and background controls. They are drawn by the same code as the blocks, so a calendar looks the same however it was placed.
 
 * 📅 **Events Calendar** — the full calendar on any page — `[rayec_calendar]`
 * 🗓️ **Mini calendar** — a compact month marking the days that have events — `[rayec_mini_calendar]`
@@ -127,7 +128,9 @@ Every block works as a shortcode too, so the Classic Editor, page builders, widg
 * ⏳ **Event countdown** — to the next event or one you pick — `[rayec_countdown]`
 * 🎟️ **Event registration** — one event's booking card on any page, such as a landing page — `[rayec_register event="123"]`
 * 🙋 **My bookings** — the visitor's own places on your site — `[rayec_my_bookings]`
-* 🎨 **Style settings on every block** — colours, text size, spacing, an accent colour, and square, soft or round corners
+* 🎨 **Style settings on every block** — colours, text size, spacing, an accent colour, the text colour on accent buttons, and square, soft or round corners
+* 🧱 **WPBakery Page Builder** — the same six as elements, under **Events Calendar**, with the same settings
+* 📋 **Copy shortcode** — each block's settings show the matching shortcode, with your choices filled in, for any other page builder, the Classic Editor or a theme template
 * 🧱 **Four block patterns** and **block bindings** (`rayec/event`), so any paragraph, heading or button can show the event's when, where, cost, organiser or programme
 
 = 📥 Import: iCalendar, CSV and The Events Calendar =
@@ -242,7 +245,11 @@ Yes. Every event page has an "Add to Google Calendar" link and an `.ics` downloa
 
 = 🧩 Does it work without the block editor? =
 
-Yes. Every block has a shortcode — `[rayec_calendar]`, `[rayec_mini_calendar]`, `[rayec_upcoming]` and `[rayec_countdown]` — so the Classic Editor, page builders, widget areas and theme templates all work.
+Yes. Every block has a shortcode — `[rayec_calendar]`, `[rayec_mini_calendar]`, `[rayec_upcoming]`, `[rayec_countdown]`, `[rayec_register]` and `[rayec_my_bookings]` — so the Classic Editor, page builders, widget areas and theme templates all work. With Elementor, use the six widgets under **Events Calendar** in the widget panel instead.
+
+= 🎨 Does it work with classic themes? =
+
+Yes, block themes and classic ones alike. Everything the plugin draws carries its own small set of base styles and sizes itself from the space it is given, rather than relying on the theme, so it fits phones in themes that reset the page and themes that do not. It is tested at phone, tablet and laptop widths in the default themes and in popular classic themes before every release.
 
 = 🗺️ Does the calendar load anything from a map service? =
 
@@ -250,7 +257,7 @@ Not unless you ask it to. Venue maps are set to **ask the visitor first** by def
 
 = 🎨 Will it match my theme? =
 
-By default it takes its colours from your theme and paints nothing of its own. If that does not come out well, choose light, dark, "follow each visitor's own setting", or high contrast — one setting, applied everywhere.
+By default it takes its text, link and button colours from your theme. In **Settings** you can choose an **accent colour** and a **button text colour** for the whole site: the event page, the calendar and every block take them, and the settings warn you if the two are hard to read together. Each block can still choose its own. If your theme's colours do not come out well, choose light, dark, "follow each visitor's own setting", or high contrast instead.
 
 = ⚡ Will it slow my site down? =
 
@@ -348,6 +355,11 @@ The address lookup and the maps are provided by the OpenStreetMap Foundation: [t
 * 📄 **The event page** — Good to know, directions by travel mode, access at the event itself, About the organiser, and More events like this.
 * 🏷️ **Organisers** get a logo, a few words about them, and a calendar feed of their own events.
 * 🧩 **Two new blocks**, Event registration and My bookings, and style settings on every block.
+* 🧱 **Elementor widgets** — the calendar, upcoming events, mini calendar, countdown, event registration and My bookings, each with the block's settings and Elementor's own style controls. A page built with them is found for the calendar and My bookings links, just like a page with the block.
+* 🧱 **WPBakery Page Builder elements** for the same six, mapped from the shortcodes, with the same settings.
+* 🎨 **Accent and button text colours for the whole site** in Settings, used on the event page, the calendar and every block, with a warning when the pair is under 4.5:1. Every block, widget and element can also set its own button text colour.
+* 📋 **Copy shortcode** in every block's settings, with the block's choices filled in, for Beaver Builder, Bricks, Oxygen, the Classic Editor or a theme template.
+* 📱 **Fits every theme** — the event page no longer uses the theme's wide alignment, which some classic themes widen past the edge of a phone; the plugin's own base styles keep its boxes, images and fields inside their width; muted text and the mini calendar's busy days stay at 4.5:1 or more on tinted theme backgrounds; and stylesheets and scripts carry the file's own version, so a cache or CDN never serves an old copy after an update.
 * 🗂️ **The event drawer in tabs**, a command palette (Ctrl or Cmd + K), and a Booked column in the Events table.
 * 🔧 **Fixed** — the countdown shortcode ignored its event, and the calendar's subscribe link dropped an organiser filter.
 

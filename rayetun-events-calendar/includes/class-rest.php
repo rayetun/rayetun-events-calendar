@@ -839,15 +839,7 @@ class Rest {
 			return (int) $cached;
 		}
 
-		global $wpdb;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one lookup, cached in a transient below.
-		$id = (int) $wpdb->get_var(
-			$wpdb->prepare(
-				"SELECT ID FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_type IN ('page','post') AND ( post_content LIKE %s OR post_content LIKE %s ) ORDER BY ID ASC LIMIT 1",
-				'%' . $wpdb->esc_like( '<!-- wp:rayec/calendar' ) . '%',
-				'%' . $wpdb->esc_like( '[rayec_calendar' ) . '%'
-			)
-		);
+		$id = Plugin::page_with( 'rayec/calendar', 'rayec_calendar' );
 		set_transient( 'rayec_calendar_page', $id, 5 * MINUTE_IN_SECONDS );
 		return $id;
 	}

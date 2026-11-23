@@ -62,14 +62,16 @@ class Frontend {
 	 * @return void
 	 */
 	public static function register(): void {
-		// While debugging, version assets by file time so edits are never served stale.
-		$debug = defined( 'WP_DEBUG' ) && WP_DEBUG;
-		wp_register_style( 'rayec-frontend', RAYEC_URL . 'assets/css/frontend.css', array(), $debug ? (string) filemtime( RAYEC_DIR . 'assets/css/frontend.css' ) : RAYEC_VERSION );
+		wp_register_style( 'rayec-frontend', RAYEC_URL . 'assets/css/frontend.css', array(), Plugin::asset_version( 'assets/css/frontend.css' ) );
+		$colours = self::site_colours_css();
+		if ( '' !== $colours ) {
+			wp_add_inline_style( 'rayec-frontend', $colours );
+		}
 		wp_register_script(
 			'rayec-calendar',
 			RAYEC_URL . 'assets/js/calendar.js',
 			array(),
-			$debug ? (string) filemtime( RAYEC_DIR . 'assets/js/calendar.js' ) : RAYEC_VERSION,
+			Plugin::asset_version( 'assets/js/calendar.js' ),
 			array(
 				'in_footer' => true,
 				'strategy'  => 'defer',
@@ -86,7 +88,7 @@ class Frontend {
 					'import' => 'dynamic',
 				),
 			),
-			$debug ? (string) filemtime( RAYEC_DIR . 'assets/js/view.js' ) : RAYEC_VERSION
+			Plugin::asset_version( 'assets/js/view.js' )
 		);
 
 		add_shortcode( 'rayec_calendar', array( __CLASS__, 'render_calendar' ) );
@@ -156,16 +158,39 @@ class Frontend {
 	 */
 	public static function look_attributes(): array {
 		return array(
-			'accent'  => array(
+			'accent'     => array(
 				'type'    => 'string',
 				'default' => '',
 			),
-			'corners' => array(
+			'corners'    => array(
 				'type'    => 'string',
 				'default' => '',
 				'enum'    => array( '', 'square', 'round' ),
 			),
+			// The text on accent-coloured buttons; empty works it out from the accent.
+			'accentText' => array(
+				'type'    => 'string',
+				'default' => '',
+			),
 		);
+	}
+
+	/**
+	 * Shortcode spellings of the look's attributes, under the block's names.
+	 * WordPress lowercases shortcode attributes, so accent_text="#fff" (or
+	 * accenttext) arrives as the block's accentText.
+	 *
+	 * @param array<string, mixed>|string $atts Attributes.
+	 * @return array<string, mixed>
+	 */
+	public static function look_aliases( $atts ): array {
+		$atts = is_array( $atts ) ? $atts : array();
+		foreach ( array( 'accent_text', 'accenttext' ) as $alias ) {
+			if ( ! isset( $atts['accentText'] ) && isset( $atts[ $alias ] ) ) {
+				$atts['accentText'] = $atts[ $alias ];
+			}
+		}
+		return $atts;
 	}
 
 	/**
@@ -193,8 +218,9 @@ class Frontend {
 	}
 
 	/**
-	 * The look a block was given in its settings: an accent colour and the
-	 * corners. Shortcodes take the same, as accent="#b4235a" corners="round".
+	 * The look a block was given in its settings: an accent colour, the text
+	 * on it, and the corners. Shortcodes take the same, as accent="#b4235a"
+	 * accent_text="#ffffff" corners="round".
 	 *
 	 * @param array<string, mixed> $atts Block or shortcode attributes.
 	 * @return array{class: string, style: string} Class with a leading space, and inline custom properties.
@@ -206,11 +232,16 @@ class Frontend {
 		if ( in_array( $corners, array( 'square', 'round' ), true ) ) {
 			$class .= ' rayec-corners--' . $corners;
 		}
+		$atts   = self::look_aliases( $atts );
 		$accent = sanitize_hex_color( (string) ( $atts['accent'] ?? '' ) );
+		$text   = sanitize_hex_color( (string) ( $atts['accentText'] ?? '' ) );
 		if ( $accent ) {
 			$class .= ' has-rayec-accent';
 			// Worked out here, not with color-mix(): WordPress strips functions from a block's inline style.
-			$style = '--rayec-accent:' . $accent . ';--rayec-accent-strong:' . self::darker( $accent ) . ';--rayec-on-accent:' . self::on_colour( $accent ) . ';';
+			$style = '--rayec-accent:' . $accent . ';--rayec-accent-strong:' . self::darker( $accent ) . ';--rayec-on-accent:' . ( $text ? $text : self::on_colour( $accent ) ) . ';';
+		} elseif ( $text ) {
+			// Only the text: on the site's accent, or the calendar's own.
+			$style = '--rayec-on-accent:' . $text . ';';
 		}
 		return array(
 			'class' => $class,
@@ -259,6 +290,56 @@ class Frontend {
 		}
 		// Contrast with white, and with the near-black #111 (light 0.0056).
 		return 1.05 / ( $light + 0.05 ) >= ( $light + 0.05 ) / 0.0556 ? '#fff' : '#111';
+	}
+
+	/**
+	 * How far apart two colours are, as the WCAG contrast ratio (1 to 21).
+	 *
+	 * @param string $one Colour, as #rgb or #rrggbb.
+	 * @param string $two Colour, as #rgb or #rrggbb.
+	 * @return float
+	 */
+	public static function contrast( string $one, string $two ): float {
+		$light = static function ( string $hex ): float {
+			$hex = self::hex6( $hex );
+			$sum = 0.0;
+			foreach ( array( 0.2126, 0.7152, 0.0722 ) as $i => $weight ) {
+				$channel = hexdec( substr( $hex, $i * 2, 2 ) ) / 255;
+				$sum    += $weight * ( $channel <= 0.04045 ? $channel / 12.92 : ( ( $channel + 0.055 ) / 1.055 ) ** 2.4 );
+			}
+			return $sum;
+		};
+		$a     = $light( $one ) + 0.05;
+		$b     = $light( $two ) + 0.05;
+		return max( $a, $b ) / min( $a, $b );
+	}
+
+	/**
+	 * The site's own accent and button text, from Settings, as CSS for the
+	 * plugin's stylesheet. A block's own choice still wins, being set on the
+	 * block itself. The dark and high-contrast looks keep their own colours,
+	 * made for their backgrounds; "each visitor's own setting" takes the
+	 * site's colours only while the visitor's device is light.
+	 *
+	 * @return string Empty when neither is set.
+	 */
+	public static function site_colours_css(): string {
+		$accent = sanitize_hex_color( (string) Plugin::setting( 'accent' ) );
+		$text   = sanitize_hex_color( (string) Plugin::setting( 'accent_text' ) );
+		if ( ! $accent && ! $text ) {
+			return '';
+		}
+		$vars = $accent
+			? '--rayec-accent:' . $accent . ';--rayec-accent-strong:' . self::darker( $accent ) . ';--rayec-on-accent:' . ( $text ? $text : self::on_colour( $accent ) ) . ';'
+			: '--rayec-on-accent:' . $text . ';';
+
+		$css  = ':is(.rayec-cal,.rayec-single):not(.rayec-theme--dark,.rayec-theme--contrast,.rayec-theme--system){' . $vars . '}';
+		$css .= '@media (prefers-color-scheme: light){.rayec-theme--system{' . $vars . '}}';
+		if ( $accent ) {
+			// Chosen for the whole site, so the theme's own buttons take it as well.
+			$css .= ':is(.rayec-cal,.rayec-single) .rayec-themebtn:not(.rayec-themebtn--outline){background:var(--rayec-accent);color:var(--rayec-on-accent);}';
+		}
+		return $css;
 	}
 
 	/**
@@ -359,12 +440,13 @@ class Frontend {
 	public static function render_calendar( $atts ): string {
 		$atts = shortcode_atts(
 			array(
-				'view'     => '',
-				'category' => 0,
-				'accent'   => '',
-				'corners'  => '',
+				'view'       => '',
+				'category'   => 0,
+				'accent'     => '',
+				'corners'    => '',
+				'accentText' => '',
 			),
-			is_array( $atts ) ? $atts : array(),
+			self::look_aliases( $atts ),
 			'rayec_calendar'
 		);
 
@@ -1813,15 +1895,17 @@ class Frontend {
 		$after = (string) apply_filters( 'rayec_single_after', $after, $event );
 
 		// A date that can be booked gets the booking box beside the
-		// description, kept in view while reading. The wrapper asks the theme
-		// for its wide width; where there is not room for two columns (a
-		// phone, or a theme without wide width) the box is not shown and the
-		// page reads exactly as it does without it.
+		// description, kept in view while reading. The wrapper sizes itself
+		// (the site's wide width where the theme has one, never more than the
+		// space it is given) instead of asking for the theme's alignwide, which
+		// some themes widen with fixed negative margins. Where there is not
+		// room for two columns the box is not shown and the page reads exactly
+		// as it does without it.
 		$aside = Registrations::aside( $event, $times );
 		if ( '' === $aside ) {
 			return $before . $content . $after;
 		}
-		return '<div class="rayec-event-layout alignwide"><div class="rayec-event-layout__grid"><div class="rayec-event-layout__main">' . $before . $content . $after . '</div>' . $aside . '</div></div>';
+		return '<div class="rayec-event-layout"><div class="rayec-event-layout__grid"><div class="rayec-event-layout__main">' . $before . $content . $after . '</div>' . $aside . '</div></div>';
 	}
 
 	/**

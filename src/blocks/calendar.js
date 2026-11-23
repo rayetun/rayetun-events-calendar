@@ -12,11 +12,15 @@ import {
 	ToggleControl,
 	RangeControl,
 	Disabled,
+	Button,
+	TextareaControl,
 } from '@wordpress/components';
+import { useCopyToClipboard } from '@wordpress/compose';
 import { useSelect } from '@wordpress/data';
+import { useState } from '@wordpress/element';
 import { store as coreStore } from '@wordpress/core-data';
 import ServerSideRender from '@wordpress/server-side-render';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
 /** Categories to choose from, as select options. */
 function useCategoryOptions() {
@@ -49,6 +53,10 @@ function useCategoryOptions() {
  * The editor's own style settings (colours, text size, spacing) are already
  * on the block's outer element here, so they are left out of the preview
  * rather than applied twice.
+ *
+ * @param {Object} props            Props.
+ * @param {string} props.name       Block name.
+ * @param {Object} props.attributes Block attributes.
  */
 function Preview( { name, attributes } ) {
 	// eslint-disable-next-line no-unused-vars
@@ -61,61 +69,235 @@ function Preview( { name, attributes } ) {
 }
 
 /**
- * The look every block shares: an accent colour and the corners. The text and
- * background colours, text size and spacing are in the editor's own Styles
- * panel.
+ * The shortcode for a block as it is set up, leaving out whatever is at its
+ * default. WordPress lowercases shortcode attribute names, so the names here
+ * are the ones the shortcodes read.
+ *
+ * @param {string} name       Block name.
+ * @param {Object} attributes Block attributes.
+ * @return {string} Shortcode.
  */
-function LookPanel( { attributes, setAttributes } ) {
-	const [ palette ] = useSettings( 'color.palette' );
+export function shortcodeFor( name, attributes ) {
+	const a = attributes || {};
+	const parts = {
+		'rayec/calendar': [ 'rayec_calendar', { view: a.view } ],
+		'rayec/mini-calendar': [ 'rayec_mini_calendar', {} ],
+		'rayec/upcoming': [
+			'rayec_upcoming',
+			{
+				count: a.count && a.count !== 5 ? a.count : '',
+				images: a.images ? 'yes' : '',
+			},
+		],
+		'rayec/countdown': [ 'rayec_countdown', { event: a.eventId } ],
+		'rayec/register': [
+			'rayec_register',
+			{
+				event: a.eventId,
+				layout: a.layout,
+				show_event: a.showEvent === false ? 'no' : '',
+				hints: a.hints === false ? 'no' : '',
+			},
+		],
+		'rayec/my-bookings': [ 'rayec_my_bookings', {} ],
+	}[ name ];
+	if ( ! parts ) {
+		return '';
+	}
+	const [ tag, own ] = parts;
+	const all = {
+		...own,
+		category: a.category,
+		accent: a.accent,
+		accent_text: a.accentText,
+		corners: a.corners,
+	};
+	if ( 'rayec/register' === name || 'rayec/my-bookings' === name ) {
+		delete all.category;
+	}
+	if ( 'rayec/countdown' === name && a.eventId ) {
+		delete all.category;
+	}
+	const attrs = Object.entries( all )
+		.filter( ( [ , value ] ) => value && value !== '0' )
+		.map( ( [ key, value ] ) => ` ${ key }="${ String( value ).replace( /"/g, '' ) }"` )
+		.join( '' );
+	return `[${ tag }${ attrs }]`;
+}
+
+/**
+ * The same block as a shortcode, for page builders, the Classic Editor and
+ * theme templates, ready to copy.
+ *
+ * @param {Object} props            Props.
+ * @param {string} props.name       Block name.
+ * @param {Object} props.attributes Block attributes.
+ */
+function ShortcodePanel( { name, attributes } ) {
+	const code = shortcodeFor( name, attributes );
+	const [ copied, setCopied ] = useState( false );
+	const ref = useCopyToClipboard( code, () => {
+		setCopied( true );
+		setTimeout( () => setCopied( false ), 3000 );
+	} );
 	return (
 		<PanelBody
-			title={ __( 'Accent and corners', 'rayetun-events-calendar' ) }
+			title={ __( 'Use it elsewhere', 'rayetun-events-calendar' ) }
 			initialOpen={ false }
 		>
-			<BaseControl
+			<TextareaControl
 				__nextHasNoMarginBottom
+				label={ __( 'Shortcode', 'rayetun-events-calendar' ) }
 				help={ __(
-					'For buttons, icons and the places bar. Empty uses the colour from Settings. Choose one dark enough to read on your background.',
+					'The same, with these settings, for a page builder, the Classic Editor or a theme template.',
 					'rayetun-events-calendar'
 				) }
-			>
-				<BaseControl.VisualLabel>
-					{ __( 'Accent colour', 'rayetun-events-calendar' ) }
-				</BaseControl.VisualLabel>
-				<ColorPalette
-					colors={ palette || [] }
-					value={ attributes.accent || undefined }
-					enableAlpha={ false }
-					onChange={ ( accent ) =>
-						setAttributes( { accent: accent || '' } )
-					}
-				/>
-			</BaseControl>
-			<SelectControl
-				__next40pxDefaultSize
-				__nextHasNoMarginBottom
-				label={ __( 'Corners', 'rayetun-events-calendar' ) }
-				value={ attributes.corners || '' }
-				options={ [
-					{
-						label: __(
-							'Soft (default)',
-							'rayetun-events-calendar'
-						),
-						value: '',
-					},
-					{
-						label: __( 'Square', 'rayetun-events-calendar' ),
-						value: 'square',
-					},
-					{
-						label: __( 'Round', 'rayetun-events-calendar' ),
-						value: 'round',
-					},
-				] }
-				onChange={ ( corners ) => setAttributes( { corners } ) }
+				value={ code }
+				readOnly
+				rows={ 2 }
+				onChange={ () => {} }
 			/>
+			<Button variant="secondary" ref={ ref } __next40pxDefaultSize>
+				{ __( 'Copy shortcode', 'rayetun-events-calendar' ) }
+			</Button>
+			<p role="status" className="rayec-copied">
+				{ copied ? __( 'Copied.', 'rayetun-events-calendar' ) : '' }
+			</p>
 		</PanelBody>
+	);
+}
+
+/**
+ * The WCAG contrast ratio of two colours given as #rgb or #rrggbb.
+ *
+ * @param {string} one Colour.
+ * @param {string} two Colour.
+ * @return {number} From 1 to 21.
+ */
+export function contrastRatio( one, two ) {
+	const light = ( hex ) => {
+		let h = String( hex ).replace( '#', '' );
+		if ( h.length === 3 ) {
+			h = h
+				.split( '' )
+				.map( ( c ) => c + c )
+				.join( '' );
+		}
+		return [ 0, 2, 4 ]
+			.map( ( i ) => parseInt( h.slice( i, i + 2 ), 16 ) / 255 )
+			.map( ( c ) =>
+				c <= 0.04045 ? c / 12.92 : ( ( c + 0.055 ) / 1.055 ) ** 2.4
+			)
+			.reduce(
+				( sum, c, i ) => sum + ( c * [ 0.2126, 0.7152, 0.0722 ][ i ] ),
+				0
+			);
+	};
+	const a = light( one ) + 0.05;
+	const b = light( two ) + 0.05;
+	return Math.max( a, b ) / Math.min( a, b );
+}
+
+/**
+ * The look every block shares: an accent colour, the text on it, and the
+ * corners. The text and background colours, text size and spacing are in the
+ * editor's own Styles panel. The shortcode for the block as set up comes
+ * after it.
+ *
+ * @param {Object}   props               Props.
+ * @param {string}   props.name          Block name.
+ * @param {Object}   props.attributes    Block attributes.
+ * @param {Function} props.setAttributes Change them.
+ */
+function LookPanel( { name, attributes, setAttributes } ) {
+	const [ palette ] = useSettings( 'color.palette' );
+	const ratio =
+		attributes.accent && attributes.accentText
+			? contrastRatio( attributes.accent, attributes.accentText )
+			: 0;
+	return (
+		<>
+			<PanelBody
+				title={ __( 'Accent and corners', 'rayetun-events-calendar' ) }
+				initialOpen={ false }
+			>
+				<BaseControl
+					__nextHasNoMarginBottom
+					help={ __(
+						'For buttons, icons and the places bar. Empty uses the colour from Settings. Choose one dark enough to read on your background.',
+						'rayetun-events-calendar'
+					) }
+				>
+					<BaseControl.VisualLabel>
+						{ __( 'Accent colour', 'rayetun-events-calendar' ) }
+					</BaseControl.VisualLabel>
+					<ColorPalette
+						colors={ palette || [] }
+						value={ attributes.accent || undefined }
+						enableAlpha={ false }
+						onChange={ ( accent ) =>
+							setAttributes( { accent: accent || '' } )
+						}
+					/>
+				</BaseControl>
+				<BaseControl
+					__nextHasNoMarginBottom
+					help={ __(
+						'The text on accent-coloured buttons and badges. Empty picks white or near-black, whichever reads better on the accent.',
+						'rayetun-events-calendar'
+					) }
+				>
+					<BaseControl.VisualLabel>
+						{ __( 'Button text colour', 'rayetun-events-calendar' ) }
+					</BaseControl.VisualLabel>
+					<ColorPalette
+						colors={ palette || [] }
+						value={ attributes.accentText || undefined }
+						enableAlpha={ false }
+						onChange={ ( accentText ) =>
+							setAttributes( { accentText: accentText || '' } )
+						}
+					/>
+				</BaseControl>
+				{ ratio > 0 && ratio < 4.5 && (
+					<p className="rayec-contrast-warning" role="status">
+						{ sprintf(
+							/* translators: %s: contrast ratio, such as 2.8. */
+							__(
+								'This text is hard to read on the accent: %s:1, and at least 4.5:1 is needed. Choose a lighter or darker one, or leave it empty.',
+								'rayetun-events-calendar'
+							),
+							ratio.toFixed( 1 )
+						) }
+					</p>
+				) }
+				<SelectControl
+					__next40pxDefaultSize
+					__nextHasNoMarginBottom
+					label={ __( 'Corners', 'rayetun-events-calendar' ) }
+					value={ attributes.corners || '' }
+					options={ [
+						{
+							label: __(
+								'Soft (default)',
+								'rayetun-events-calendar'
+							),
+							value: '',
+						},
+						{
+							label: __( 'Square', 'rayetun-events-calendar' ),
+							value: 'square',
+						},
+						{
+							label: __( 'Round', 'rayetun-events-calendar' ),
+							value: 'round',
+						},
+					] }
+					onChange={ ( corners ) => setAttributes( { corners } ) }
+				/>
+			</PanelBody>
+			<ShortcodePanel name={ name } attributes={ attributes } />
+		</>
 	);
 }
 
@@ -180,6 +362,7 @@ registerBlockType( 'rayec/calendar', {
 						/>
 					</PanelBody>
 					<LookPanel
+						name="rayec/calendar"
 						attributes={ attributes }
 						setAttributes={ setAttributes }
 					/>
@@ -224,6 +407,7 @@ registerBlockType( 'rayec/mini-calendar', {
 						/>
 					</PanelBody>
 					<LookPanel
+						name="rayec/mini-calendar"
 						attributes={ attributes }
 						setAttributes={ setAttributes }
 					/>
@@ -293,6 +477,7 @@ registerBlockType( 'rayec/upcoming', {
 						/>
 					</PanelBody>
 					<LookPanel
+						name="rayec/upcoming"
 						attributes={ attributes }
 						setAttributes={ setAttributes }
 					/>
@@ -382,6 +567,7 @@ registerBlockType( 'rayec/countdown', {
 						) }
 					</PanelBody>
 					<LookPanel
+						name="rayec/countdown"
 						attributes={ attributes }
 						setAttributes={ setAttributes }
 					/>
@@ -525,6 +711,7 @@ registerBlockType( 'rayec/register', {
 						/>
 					</PanelBody>
 					<LookPanel
+						name="rayec/register"
 						attributes={ attributes }
 						setAttributes={ setAttributes }
 					/>
@@ -542,6 +729,7 @@ registerBlockType( 'rayec/my-bookings', {
 			<div { ...useBlockProps() }>
 				<InspectorControls>
 					<LookPanel
+						name="rayec/my-bookings"
 						attributes={ attributes }
 						setAttributes={ setAttributes }
 					/>

@@ -405,8 +405,8 @@ class Check_In {
 		$counts = self::counts( $rows );
 		$open   = '' !== $start && self::is_open( $event, $start );
 
-		wp_register_style( 'rayec-check-in', RAYEC_URL . 'assets/css/check-in.css', array(), RAYEC_VERSION );
-		wp_register_script( 'rayec-check-in', RAYEC_URL . 'assets/js/check-in.js', array(), RAYEC_VERSION, true );
+		wp_register_style( 'rayec-check-in', RAYEC_URL . 'assets/css/check-in.css', array(), Plugin::asset_version( 'assets/css/check-in.css' ) );
+		wp_register_script( 'rayec-check-in', RAYEC_URL . 'assets/js/check-in.js', array(), Plugin::asset_version( 'assets/js/check-in.js' ), true );
 		wp_add_inline_script(
 			'rayec-check-in',
 			'window.rayecCheckIn = ' . wp_json_encode(
