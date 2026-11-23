@@ -68,6 +68,11 @@ if ( ! defined( 'ABSPATH' ) ) {
  * - filter `rayec_registration_view`   A booking as the dashboard sees it: ( $view, $row ). Add your own
  *                                      keys for `rayec.attendeeRowExtra` and `rayec.attendeeColumns`.
  *
+ * Tickets (extension API 6)
+ * - filter `rayec_confirmation_attachments` Files attached to a confirmation email, after the calendar
+ *                                      file: ( array(), $row, $event ), each array( content, name, type ).
+ * - filter `rayec_my_bookings_row`     HTML under one booked date in someone's bookings: ( '', $row, $event ).
+ *
  * - filter `rayec_settings_defaults`   Defaults for an add-on's own settings keys.
  * - filter `rayec_sanitize_settings`   ( $current, $input ): copy an add-on's keys across, cleaned.
  *

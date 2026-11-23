@@ -913,6 +913,15 @@ final class My_Bookings {
 		if ( '' !== trim( (string) $row->access_request ) ) {
 			$html .= '<p class="rayec-mine__facts">' . esc_html__( 'Your access requirements:', 'rayetun-events-calendar' ) . ' ' . esc_html( trim( (string) $row->access_request ) ) . '</p>';
 		}
+		/**
+		 * Filters HTML of an add-on's own under one booked date in someone's
+		 * bookings, such as a link to their ticket. Escape what you add.
+		 *
+		 * @param string               $html  Empty by default.
+		 * @param object               $row   The registration.
+		 * @param array<string, mixed> $event Event.
+		 */
+		$html .= (string) apply_filters( 'rayec_my_bookings_row', '', $row, $event );
 		$html .= '</div>';
 
 		$action = $page ? get_permalink( $page ) : '';

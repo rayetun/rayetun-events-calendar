@@ -902,6 +902,18 @@
 	container: rayec-event / inline-size;
 }
 
+/* Some classic themes widen .alignwide with fixed negative margins at every
+   screen size (Hello Elementor: margin-inline: -80px), which pushes the page
+   past the edge of a phone, and of a laptop narrower than the content plus
+   that room. Below 1320px the wrapper keeps to the content's own width; the
+   booking box still shows beside the text wherever that width allows it. */
+@media (max-width: 1319px) {
+	.rayec-event-layout.alignwide {
+		max-width: 100%;
+		margin-inline: 0;
+	}
+}
+
 /* The wrapper is wide only to make room for the box; the description keeps
    the theme's reading width whether the box shows or not. */
 .rayec-event-layout__main {

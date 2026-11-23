@@ -74,7 +74,7 @@ $check  = static function ( string $what, bool $ok, string $detail = '' ) use ( 
 };
 
 echo "\nThe version of the hooks\n";
-$check( 'RAYEC_EXTENSION_API is 5', defined( 'RAYEC_EXTENSION_API' ) && 5 === RAYEC_EXTENSION_API );
+$check( 'RAYEC_EXTENSION_API is 6', defined( 'RAYEC_EXTENSION_API' ) && 6 === RAYEC_EXTENSION_API );
 
 /*
  * Dates rebuilt.
@@ -373,6 +373,39 @@ add_filter( 'rayec_registration_view', '__return_false' );
 $view = $fine ? RayEtun\EventsCalendar\Rest::registration_view( $fine ) : array();
 remove_filter( 'rayec_registration_view', '__return_false' );
 $check( 'a filter returning nonsense leaves the booking as it was', 'fine@example.com' === ( $view['email'] ?? '' ) );
+
+// Tickets (API 6): a file attached to the confirmation, beside the calendar file.
+$files  = static fn( $so_far, $row ) => array_merge(
+	(array) $so_far,
+	array(
+		array(
+			'content' => '%PDF-1.7 test',
+			'name'    => 'ticket ' . (int) $row->id . '.pdf',
+			'type'    => 'application/pdf',
+		),
+		array(
+			'content' => '',
+			'name'    => 'empty.txt',
+		),
+	)
+);
+$names  = array();
+$record = static function ( $phpmailer ) use ( &$names ) {
+	foreach ( $phpmailer->getAttachments() as $attachment ) {
+		$names[] = $attachment[1] . '|' . $attachment[4];
+	}
+};
+add_filter( 'rayec_confirmation_attachments', $files, 10, 2 );
+add_action( 'phpmailer_init', $record, 99 );
+if ( $fine ) {
+	Registrations::send_confirmation( (int) $fine->id, str_repeat( 'k', 32 ) );
+}
+remove_action( 'phpmailer_init', $record, 99 );
+remove_filter( 'rayec_confirmation_attachments', $files, 10 );
+$check( 'rayec_confirmation_attachments adds a file to the confirmation, named safely', $fine && in_array( 'ticket-' . (int) $fine->id . '.pdf|application/pdf', $names, true ), implode( ', ', $names ) );
+$check( 'beside the calendar file', (bool) array_filter( $names, static fn( $name ) => false !== strpos( $name, '.ics|text/calendar' ) ) );
+$check( 'and a file with nothing in it is left out', ! array_filter( $names, static fn( $name ) => 0 === strpos( $name, 'empty' ) ) );
+$check( 'rayec_my_bookings_row is offered under each booked date', false !== strpos( (string) file_get_contents( RAYEC_DIR . 'includes/class-my-bookings.php' ), "apply_filters( 'rayec_my_bookings_row', '', \$row, \$event )" ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local source file.
 
 // The JavaScript side, as built: the hooks Pro uses, and the People tab.
 $built = (string) file_get_contents( RAYEC_DIR . 'build/admin.js' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local build file.

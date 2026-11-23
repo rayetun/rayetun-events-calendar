@@ -1200,7 +1200,17 @@ class Registrations {
 			$ics   = Ics::single( $event, $times[0], $times[1] );
 		}
 
-		return self::mail( (string) $row->email, $subject, $lines, $headers, $ics, sanitize_title( $event['title'] ) . '.ics' );
+		/**
+		 * Filters files attached to a booking's confirmation email, after the
+		 * calendar file, such as a ticket.
+		 *
+		 * @param array<int, array{content: string, name: string, type: string}> $files Files so far: none.
+		 * @param object                                                         $row   The registration.
+		 * @param array<string, mixed>                                           $event Event.
+		 */
+		$files = (array) apply_filters( 'rayec_confirmation_attachments', array(), $row, $event );
+
+		return self::mail( (string) $row->email, $subject, $lines, $headers, $ics, sanitize_title( $event['title'] ) . '.ics', $files );
 	}
 
 	/**
@@ -1326,15 +1336,16 @@ class Registrations {
 	 * Plain text, because it reads the same in every mail program and every
 	 * screen reader, and nothing in it depends on images loading.
 	 *
-	 * @param string   $to       Recipient.
-	 * @param string   $subject  Subject.
-	 * @param string[] $lines    Body, one line each.
-	 * @param string[] $headers  Extra headers.
-	 * @param string   $ics      Calendar file contents, or empty.
-	 * @param string   $filename Calendar file name.
+	 * @param string                            $to       Recipient.
+	 * @param string                            $subject  Subject.
+	 * @param string[]                          $lines    Body, one line each.
+	 * @param string[]                          $headers  Extra headers.
+	 * @param string                            $ics      Calendar file contents, or empty.
+	 * @param string                            $filename Calendar file name.
+	 * @param array<int, array<string, string>> $files More files: content, name and type.
 	 * @return bool
 	 */
-	private static function mail( string $to, string $subject, array $lines, array $headers = array(), string $ics = '', string $filename = 'event.ics' ): bool {
+	private static function mail( string $to, string $subject, array $lines, array $headers = array(), string $ics = '', string $filename = 'event.ics', array $files = array() ): bool {
 		// Someone added by hand may have no address; there is nobody to write to.
 		if ( ! is_email( $to ) ) {
 			return false;
@@ -1357,11 +1368,28 @@ class Registrations {
 			)
 		);
 
+		// An add-on's files, each with content, a file name and a type.
+		$extra = array();
+		foreach ( $files as $file ) {
+			if ( is_array( $file ) && '' !== (string) ( $file['content'] ?? '' ) && '' !== (string) ( $file['name'] ?? '' ) ) {
+				$extra[] = array(
+					'content' => (string) $file['content'],
+					'name'    => sanitize_file_name( (string) $file['name'] ),
+					'type'    => (string) ( $file['type'] ?? 'application/octet-stream' ),
+				);
+			}
+		}
+
 		$attach = null;
-		if ( '' !== $ics ) {
+		if ( '' !== $ics || $extra ) {
 			// Attached from memory, so no temporary file is written to disk.
-			$attach = static function ( $phpmailer ) use ( $ics, $filename ) {
-				$phpmailer->addStringAttachment( $ics, $filename, 'base64', 'text/calendar' );
+			$attach = static function ( $phpmailer ) use ( $ics, $filename, $extra ) {
+				if ( '' !== $ics ) {
+					$phpmailer->addStringAttachment( $ics, $filename, 'base64', 'text/calendar' );
+				}
+				foreach ( $extra as $file ) {
+					$phpmailer->addStringAttachment( $file['content'], $file['name'], 'base64', $file['type'] );
+				}
 			};
 			add_action( 'phpmailer_init', $attach );
 		}
