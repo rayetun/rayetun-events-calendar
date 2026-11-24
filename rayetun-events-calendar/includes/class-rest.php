@@ -323,16 +323,7 @@ class Rest {
 					wp_trash_post( $id );
 					break;
 				case 'restore':
-					$status = (string) get_post_meta( $id, '_wp_trash_meta_status', true );
-					wp_untrash_post( $id );
-					if ( $status && 'draft' !== $status ) {
-						wp_update_post(
-							array(
-								'ID'          => $id,
-								'post_status' => $status,
-							)
-						);
-					}
+					self::untrash_event( $id );
 					break;
 			}
 			$done[] = $id;
@@ -1268,6 +1259,40 @@ class Rest {
 	}
 
 	/**
+	 * Take an event out of the bin, and give it back the status it had only
+	 * when the current user may give it that status.
+	 *
+	 * WordPress itself brings a post out of the bin as a draft. Putting back
+	 * "published", "scheduled" or "private" is publishing it again, so that
+	 * needs the right to publish events, not only the right to delete them.
+	 * Without it the event stays a draft, which its author can send for
+	 * review as usual. "Pending review" needs no more than the right to edit.
+	 *
+	 * The caller has already checked that the user may delete (and so
+	 * restore) this event.
+	 *
+	 * @param int $id Event ID.
+	 * @return string The event's status afterwards.
+	 */
+	private static function untrash_event( int $id ): string {
+		$before = (string) get_post_meta( $id, '_wp_trash_meta_status', true );
+		wp_untrash_post( $id );
+
+		$type    = get_post_type_object( Post_Types::EVENT );
+		$publish = $type && current_user_can( $type->cap->publish_posts );
+		$back    = 'pending' === $before || ( $publish && in_array( $before, array( 'publish', 'future', 'private' ), true ) );
+		if ( $back ) {
+			wp_update_post(
+				array(
+					'ID'          => $id,
+					'post_status' => $before,
+				)
+			);
+		}
+		return (string) get_post_status( $id );
+	}
+
+	/**
 	 * Restore an event from the bin (Undo).
 	 *
 	 * @param WP_REST_Request $request Request.
@@ -1278,19 +1303,11 @@ class Rest {
 		if ( Post_Types::EVENT !== get_post_type( $id ) || ! current_user_can( 'delete_post', $id ) ) {
 			return new WP_Error( 'rayec_forbidden', __( 'You cannot restore this event.', 'rayetun-events-calendar' ), array( 'status' => 403 ) );
 		}
-		$status = (string) get_post_meta( $id, '_wp_trash_meta_status', true );
-		wp_untrash_post( $id );
-		if ( $status && 'draft' !== $status ) {
-			wp_update_post(
-				array(
-					'ID'          => $id,
-					'post_status' => $status,
-				)
-			);
-		}
+		$status = self::untrash_event( $id );
 		return array(
-			'restored' => true,
-			'id'       => $id,
+			'restored'    => true,
+			'id'          => $id,
+			'post_status' => $status,
 		);
 	}
 

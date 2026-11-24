@@ -364,7 +364,14 @@ class Event_Page {
 			 * @param string               $kind  'category' or 'venue'.
 			 */
 			$args = (array) apply_filters( 'rayec_related_events_args', $args, $event, $kind );
-			$ids  = get_posts( $args );
+			// A filter that empties the query means nothing alike. Whatever
+			// else it changes, the query still returns event IDs.
+			if ( ! $args ) {
+				continue;
+			}
+			$args['post_type'] = Post_Types::EVENT;
+			$args['fields']    = 'ids';
+			$ids               = get_posts( $args );
 			if ( ! $ids ) {
 				continue;
 			}
