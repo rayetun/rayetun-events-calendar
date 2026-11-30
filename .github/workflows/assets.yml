@@ -1,0 +1,65 @@
+name: Update WordPress.org assets
+
+# Sends the listing art in .wordpress-org/ (banner, icon, screenshots) and the
+# readme to WordPress.org SVN without a release, so a new screenshot or a
+# corrected FAQ goes out on its own. Runs when those files change on main, or
+# by hand.
+#
+# It does nothing until the version in the readme's Stable tag has been
+# released through deploy.yml: until then SVN has no code for the readme to
+# describe.
+#
+# Uses the same SVN_USERNAME and SVN_PASSWORD secrets as deploy.yml.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".wordpress-org/**"
+      - "rayetun-events-calendar/readme.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wordpress-org-svn
+  cancel-in-progress: false
+
+jobs:
+  assets:
+    name: Sync banner, icon, screenshots and readme
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Check the stable version is already on WordPress.org
+        id: released
+        run: |
+          STABLE=$(grep -m1 '^Stable tag:' rayetun-events-calendar/readme.txt | awk '{print $NF}' | tr -d '\r')
+          if svn ls "https://plugins.svn.wordpress.org/rayetun-events-calendar/tags/$STABLE/" > /dev/null 2>&1; then
+            echo "Version $STABLE is on WordPress.org; syncing."
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Version $STABLE is not released on WordPress.org yet, so nothing is synced. deploy.yml sends the assets with the release."
+            echo "yes=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Stage the readme at the repository root
+        # The asset action reads the readme from the root; here it lives in
+        # the plugin folder.
+        if: steps.released.outputs.yes == 'true'
+        run: cp rayetun-events-calendar/readme.txt ./readme.txt
+
+      - name: Update plugin assets and readme
+        if: steps.released.outputs.yes == 'true'
+        uses: 10up/action-wordpress-plugin-asset-update@stable
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+          SLUG: rayetun-events-calendar
+          ASSETS_DIR: .wordpress-org
+          # Sync only the assets and the readme; the rest of this repository
+          # is not the plugin's trunk.
+          IGNORE_OTHER_FILES: true

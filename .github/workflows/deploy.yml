@@ -1,0 +1,86 @@
+name: Deploy to WordPress.org
+
+# Publishes a release to the WordPress.org SVN repository.
+#
+# Trigger it by publishing a GitHub Release whose tag is the version, such as
+# 1.0.0. Or run it by hand (workflow_dispatch), with dry run on, to rehearse:
+# everything happens except the commit to SVN.
+#
+# The plugin ships exactly as committed in rayetun-events-calendar/, compiled
+# build/ folder included, so the release is the tree that was tested. Nothing
+# is rebuilt here.
+#
+# Needs the repository secrets SVN_USERNAME and SVN_PASSWORD (Settings ->
+# Secrets and variables -> Actions).
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: prepare everything, but do not commit to SVN"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wordpress-org-svn
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy rayetun-events-calendar
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Check the version numbers agree
+        id: ver
+        run: |
+          STABLE=$(grep -m1 '^Stable tag:' rayetun-events-calendar/readme.txt | awk '{print $NF}' | tr -d '\r')
+          HEADER=$(grep -m1 '^ \* Version:' rayetun-events-calendar/rayetun-events-calendar.php | awk '{print $NF}' | tr -d '\r')
+          CONSTANT=$(grep -m1 "define( 'RAYEC_VERSION'" rayetun-events-calendar/rayetun-events-calendar.php | sed -E "s/.*'([0-9.]+)'.*/\1/")
+          echo "Stable tag: $STABLE, header: $HEADER, constant: $CONSTANT"
+          if [ "$STABLE" != "$HEADER" ] || [ "$STABLE" != "$CONSTANT" ]; then
+            echo "::error::The readme Stable tag, the plugin header Version and RAYEC_VERSION must match."
+            exit 1
+          fi
+          if [ "${{ github.event_name }}" = "release" ] && [ "${{ github.event.release.tag_name }}" != "$STABLE" ]; then
+            echo "::error::The release tag (${{ github.event.release.tag_name }}) is not the plugin version ($STABLE)."
+            exit 1
+          fi
+          echo "version=$STABLE" >> "$GITHUB_OUTPUT"
+
+      - name: Check the plugin folder holds only what ships
+        run: |
+          if find rayetun-events-calendar -name '.*' -not -path rayetun-events-calendar | grep -q .; then
+            echo "::error::Hidden files in rayetun-events-calendar/ would be sent to WordPress.org:"
+            find rayetun-events-calendar -name '.*' -not -path rayetun-events-calendar
+            exit 1
+          fi
+          test -f rayetun-events-calendar/build/admin.js || { echo "::error::build/ is missing"; exit 1; }
+
+      - name: WordPress.org plugin deploy
+        id: deploy
+        uses: 10up/action-wordpress-plugin-deploy@stable
+        with:
+          generate-zip: true
+          dry-run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+          SLUG: rayetun-events-calendar
+          VERSION: ${{ steps.ver.outputs.version }}
+          BUILD_DIR: rayetun-events-calendar
+          ASSETS_DIR: .wordpress-org
+
+      - name: Keep the zip that was deployed
+        if: ${{ steps.deploy.outputs.zip-path != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: rayetun-events-calendar-${{ steps.ver.outputs.version }}
+          path: ${{ steps.deploy.outputs.zip-path }}
