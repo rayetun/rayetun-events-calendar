@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Listing screenshots</title>
+<style>
+	/*
+	 * The ten WordPress.org screenshots, designed at 1600x1000 and rendered by
+	 * tools/render.js, one per hash: design/screenshots.html#1 to #10.
+	 *
+	 *   node tools/render.js "design/screenshots.html#1" .wordpress-org/screenshot-1.png 1600 1000
+	 *
+	 * The same family as the banner: its flat colour fields, Jost for the
+	 * headline and Inter for the line under it. Each screen sits in a plain
+	 * window or a phone, so the plugin is the one thing to look at. Wide
+	 * screens get the words above; tall screens and phones get them beside.
+	 *
+	 * The captures themselves live in screenshots/listing/ (not committed:
+	 * they are taken from the development site).
+	 */
+	@font-face {
+		font-family: "Jost";
+		src: url("fonts/Jost-VariableFont_wght.woff2") format("woff2");
+		font-weight: 100 900;
+	}
+
+	@font-face {
+		font-family: "Inter";
+		src: url("fonts/Inter-VariableFont.woff2") format("woff2");
+		font-weight: 100 900;
+	}
+
+	:root {
+		--evergreen: #083f3a;
+		--ink: #062e2a;
+		--mint: #a7e8d8;
+		--paper: #f3f6f5;
+		--lilac: #cdbef7;
+		--sea: #7fd3bf;
+		--teal: #0b5a51;
+		--amber: #f8c25c;
+	}
+
+	* { box-sizing: border-box; margin: 0; padding: 0; }
+
+	html, body { width: 1600px; height: 1000px; overflow: hidden; }
+
+	body {
+		position: relative;
+		background: var(--bg, var(--mint));
+		color: var(--fg, var(--ink));
+		font-family: "Inter", sans-serif;
+		-webkit-font-smoothing: antialiased;
+		font-feature-settings: "ss01", "cv11";
+	}
+
+	body.dark { --bg: var(--evergreen); --fg: #fff; --sub: var(--mint); --shadow: rgba(0, 0, 0, 0.45); }
+
+	/* --------------------------------------------------------------- Words */
+	.words { position: absolute; left: 96px; }
+
+	.words h1 {
+		font-family: "Jost", sans-serif;
+		font-size: 64px;
+		font-weight: 500;
+		line-height: 1.04;
+		letter-spacing: -0.012em;
+		text-wrap: balance;
+	}
+
+	.words p {
+		margin-top: 18px;
+		font-size: 25px;
+		line-height: 1.42;
+		color: var(--sub, var(--ink));
+		opacity: var(--sub-opacity, 0.82);
+		text-wrap: pretty;
+	}
+
+	body.dark .words p { --sub-opacity: 1; }
+
+	.wide .words { top: 78px; width: 1100px; }
+	.wide .words p { max-width: 860px; }
+
+	.split .words { top: 50%; transform: translateY(-50%); width: 500px; }
+
+	/* -------------------------------------------------------------- Window */
+	.win {
+		position: absolute;
+		background: #fff;
+		border-radius: 16px 16px 0 0;
+		overflow: hidden;
+		box-shadow:
+			0 0 0 1px rgba(6, 46, 42, 0.1),
+			0 40px 90px -30px var(--shadow, rgba(6, 46, 42, 0.45));
+	}
+
+	.win__bar {
+		height: 46px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		background: #edf2f0;
+		border-bottom: 1px solid #dbe4e1;
+	}
+
+	.win__url {
+		min-width: 380px;
+		padding: 6px 20px;
+		border-radius: 999px;
+		background: #fff;
+		color: #45605b;
+		font-size: 15px;
+		text-align: center;
+	}
+
+	/* --------------------------------------------------------------- Phone */
+	.phone {
+		position: absolute;
+		padding: 12px;
+		border-radius: 54px;
+		background: #0c1f1c;
+		box-shadow:
+			0 0 0 1px rgba(255, 255, 255, 0.06) inset,
+			0 40px 80px -24px var(--shadow, rgba(6, 46, 42, 0.5));
+	}
+
+	.phone .view { border-radius: 42px; }
+
+	/* ---------------------------------------------------------------- View */
+	.view { position: relative; overflow: hidden; background: #fff; }
+	.view img { position: absolute; display: block; max-width: none; }
+
+	/* A piece of the screen laid on top, to show what the window cannot fit. */
+	.card {
+		border-radius: 14px;
+		box-shadow:
+			0 0 0 1px rgba(6, 46, 42, 0.12),
+			0 30px 70px -20px var(--shadow, rgba(6, 46, 42, 0.5));
+	}
+</style>
+</head>
+<body>
+<div class="words"><h1></h1><p></p></div>
+<script>
+	// Raw captures are taken at 2x; sizes here are CSS pixels of the capture.
+	const SRC = '../screenshots/listing/';
+	const RAW = {
+		'month': [ 1236, 980 ], 'event-desktop': [ 1280, 1200 ], 'event-phone': [ 390, 844 ],
+		'people': [ 1440, 1100 ], 'checkin-1': [ 390, 844 ], 'checkin-2': [ 390, 844 ],
+		'sentence': [ 1440, 1500 ], 'guard': [ 1440, 960 ], 'home': [ 1440, 1000 ],
+		'planner-month': [ 1440, 1000 ], 'anywhere': [ 1760, 1100 ], 'import': [ 1440, 1000 ],
+	};
+	const SITE = 'rayetun.com';
+
+	const SHOTS = [
+		{ layout: 'wide', dark: true,
+			title: 'A calendar everyone can use',
+			text: 'Month, week, day and list views that work with a keyboard, a screen reader and on a phone.',
+			win: { src: 'month', url: SITE + '/calendar', crop: { x: 0, y: 8 } } },
+		{ layout: 'split', bg: 'mint',
+			title: 'Free bookings, no account needed',
+			text: 'Places for each date, courses booked in one go, and a form that works on any phone.',
+			win: { src: 'event-desktop', url: SITE + '/events/beginners-pottery', crop: { x: 40, y: 24, w: 1000 }, left: 640, top: 120, width: 760 },
+			phones: [ { src: 'event-phone', left: 1196, top: 262 } ] },
+		{ layout: 'split', bg: 'lilac',
+			title: 'See who is coming',
+			text: 'Everyone booked for each date, with their access needs. Add someone by hand, email them all, print a door list or download a spreadsheet.',
+			win: { src: 'people', url: SITE + '/wp-admin', crop: { x: 785, y: 0, w: 640 }, left: 700, top: 90, width: 780 } },
+		{ layout: 'split', bg: 'amber',
+			title: 'Check people in at the door',
+			text: 'Open the list on your phone from a QR code, find a name, and tick people off as they arrive. Even part of a group.',
+			phones: [ { src: 'checkin-1', left: 760, top: 120 }, { src: 'checkin-2', left: 1150, top: 196 } ] },
+		{ layout: 'split', bg: 'sea',
+			title: 'Write the schedule as you’d say it',
+			text: 'Type a sentence and the dates fill themselves in. Check the next dates before you save.',
+			win: { src: 'sentence', url: SITE + '/wp-admin', crop: { x: 785, y: 70, w: 640 }, left: 720, top: 90, width: 680 },
+			cards: [ { src: 'sentence', crop: { x: 800, y: 1172, w: 612, h: 226 }, left: 620, top: 640, width: 700 } ] },
+		{ layout: 'split', dark: true,
+			title: 'An accessibility check before you publish',
+			text: '21 checks on every event, right beside the Publish button, each with a plain fix.',
+			win: { src: 'guard', url: SITE + '/wp-admin', crop: { x: 580, y: 28, w: 860 }, left: 640, top: 90, width: 864 } },
+		{ layout: 'wide', bg: 'mint',
+			title: 'Your events at a glance',
+			text: 'What is on today, the week ahead, and how many places are booked.',
+			win: { src: 'home', url: SITE + '/wp-admin', crop: { x: 0, y: 0 } } },
+		{ layout: 'wide', bg: 'lilac',
+			title: 'Plan by dragging',
+			text: 'Move an event to another day, change its time, or see every room at once. Undo is always there.',
+			win: { src: 'planner-month', url: SITE + '/wp-admin', crop: { x: 0, y: 0 } } },
+		{ layout: 'wide', bg: 'amber',
+			title: 'Put your calendar anywhere',
+			text: 'Blocks, Elementor widgets, WPBakery elements and shortcodes, in block themes and classic themes.',
+			win: { src: 'anywhere', url: SITE + '/whats-on', crop: { x: 24, y: 92, w: 1712 } } },
+		{ layout: 'wide', dark: true, bg: 'teal',
+			title: 'Bring your events with you',
+			text: 'Copy events from another calendar or a spreadsheet, and see exactly what will happen first.',
+			win: { src: 'import', url: SITE + '/wp-admin', crop: { x: 0, y: 222, w: 1440 } } },
+	];
+
+	const n = Math.max( 1, Math.min( SHOTS.length, parseInt( location.hash.slice( 1 ), 10 ) || 1 ) );
+	const shot = SHOTS[ n - 1 ];
+	document.body.classList.add( shot.layout );
+	if ( shot.dark ) document.body.classList.add( 'dark' );
+	if ( shot.bg ) document.body.style.setProperty( '--bg', `var(--${ shot.bg })` );
+	document.querySelector( '.words h1' ).textContent = shot.title;
+	document.querySelector( '.words p' ).textContent = shot.text;
+
+	// A view of a capture: the crop's left and top edge, scaled to fill width.
+	function view( src, crop, width, height ) {
+		const [ rw, rh ] = RAW[ src ];
+		const cw = crop.w || rw - crop.x;
+		const k = width / cw;
+		const el = document.createElement( 'div' );
+		el.className = 'view';
+		el.style.width = width + 'px';
+		el.style.height = ( height || Math.round( ( rh - crop.y ) * k ) ) + 'px';
+		const img = document.createElement( 'img' );
+		img.src = SRC + 's-' + src + '.png';
+		img.alt = '';
+		img.style.width = rw * k + 'px';
+		img.style.left = -crop.x * k + 'px';
+		img.style.top = -crop.y * k + 'px';
+		el.appendChild( img );
+		return el;
+	}
+
+	if ( shot.win ) {
+		const w = shot.win;
+		const wide = shot.layout === 'wide';
+		const left = wide ? 96 : w.left;
+		const words = document.querySelector( '.words' ).getBoundingClientRect();
+		const top = wide ? Math.max( 262, Math.round( words.bottom + 34 ) ) : w.top;
+		const width = wide ? 1408 : w.width;
+		const win = document.createElement( 'div' );
+		win.className = 'win';
+		Object.assign( win.style, { left: left + 'px', top: top + 'px', width: width + 'px' } );
+		win.innerHTML = `<div class="win__bar"><span class="win__url"></span></div>`;
+		win.querySelector( '.win__url' ).textContent = w.url;
+		// Tall enough to run off the bottom edge.
+		win.appendChild( view( w.src, w.crop, width, 1000 - top - 46 + 40 ) );
+		document.body.appendChild( win );
+	}
+
+	// A piece of the same screen, lifted out and laid on top.
+	( shot.cards || [] ).forEach( ( c ) => {
+		const k = c.width / c.crop.w;
+		const card = view( c.src, c.crop, c.width, Math.round( c.crop.h * k ) );
+		card.classList.add( 'card' );
+		Object.assign( card.style, { position: 'absolute', left: c.left + 'px', top: c.top + 'px' } );
+		document.body.appendChild( card );
+	} );
+
+	( shot.phones || [] ).forEach( ( p ) => {
+		const phone = document.createElement( 'div' );
+		phone.className = 'phone';
+		Object.assign( phone.style, { left: p.left + 'px', top: p.top + 'px' } );
+		phone.appendChild( view( p.src, { x: 0, y: 0 }, 316, 684 ) );
+		document.body.appendChild( phone );
+	} );
+</script>
+</body>
+</html>

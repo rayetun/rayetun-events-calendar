@@ -1,6 +1,7 @@
 name: Update WordPress.org assets
 
-# Sends the listing art in .wordpress-org/ (banner, icon, screenshots) and the
+# Sends the listing art in .wordpress-org/ (banner, icon, screenshots, and the
+# Live Preview blueprint in blueprints/, built by tools/preview/build.php) and the
 # readme to WordPress.org SVN without a release, so a new screenshot or a
 # corrected FAQ goes out on its own. Runs when those files change on main, or
 # by hand.

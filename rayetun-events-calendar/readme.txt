@@ -250,16 +250,16 @@ The address lookup and the maps are provided by the OpenStreetMap Foundation: [t
 
 == Screenshots ==
 
-1. The month view on the front end — a real table with keyboard navigation, category colours, and a preview card on hover and on focus.
-2. An event page: the key-facts panel for when, where and who, with add-to-calendar buttons, venue access details and written directions.
-3. Week view — seven columns with every event in full, becoming a card per day on a phone.
-4. The dashboard Home screen — today, the next seven days, and your site-wide accessibility score.
-5. The Planner's week board — drag to another day and time, or stretch to change the length, all with Undo.
-6. Plain-language scheduling: type the rule, read it back as a sentence, and check the next ten dates before saving.
-7. The Accessibility Guard in the block editor — what is wrong, and what to do about it, beside the Publish button.
-8. The Import screen — a calendar feed, a spreadsheet, or a migration from The Events Calendar, with a plan you read before anything is written.
-9. The setup guide, which opens the first time you use the dashboard.
-10. Mini calendar, upcoming events and countdown blocks on a page.
+1. The month view on your site, with a preview card when you point at an event or reach it with the keyboard. Week, day and list views are one click away.
+2. An event page with places left, and booking every date of a course on a phone. No account needed.
+3. Who is coming: everyone booked for each date, with their access needs, plus buttons to add someone, email everyone, print a door list or download a spreadsheet.
+4. Checking people in at the door on a phone, opened from a QR code, including part of a group.
+5. Typing the schedule as a sentence fills in the dates, with the next ones listed so you can check before you save.
+6. The Accessibility Guard in the block editor: what might keep people out, and how to fix it, beside the Publish button.
+7. The dashboard home screen: today's events, the week ahead, and how many places are booked.
+8. The planner: drag an event to another day, change its time, or see every room at once, with Undo.
+9. The full calendar with a mini calendar and upcoming events beside it, on a block theme.
+10. Importing from another calendar or a spreadsheet, with a plan to read before anything is added.
 
 == Changelog ==
 
