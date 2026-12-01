@@ -38,7 +38,9 @@ jobs:
         id: released
         run: |
           STABLE=$(grep -m1 '^Stable tag:' rayetun-events-calendar/readme.txt | awk '{print $NF}' | tr -d '\r')
-          if svn ls "https://plugins.svn.wordpress.org/rayetun-events-calendar/tags/$STABLE/" > /dev/null 2>&1; then
+          # Over HTTPS: the runner image has no svn client (the 10up actions
+          # install their own), and an svn check would fail and skip forever.
+          if curl -sf -o /dev/null "https://plugins.svn.wordpress.org/rayetun-events-calendar/tags/$STABLE/"; then
             echo "Version $STABLE is on WordPress.org; syncing."
             echo "yes=true" >> "$GITHUB_OUTPUT"
           else
