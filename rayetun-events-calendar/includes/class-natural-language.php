@@ -87,7 +87,8 @@ class Natural_Language {
 		$all_day    = (bool) $this->take( '\ball[\s-]day\b' );
 
 		$backup = $this->text;
-		$m      = $this->take( '\b(?:from\s+)?(' . self::TIME . ')\s*(?:-|–|—|to|until|till)\s*(' . self::TIME . ')(?![\w:])' );
+		// The second time must not be the day of a date: "9am until 20 December" ends the series, not the class.
+		$m = $this->take( '\b(?:from\s+)?(' . self::TIME . ')\s*(?:-|–|—|to|until|till)\s*(' . self::TIME . ')(?![\w:])(?!(?:st|nd|rd|th)?\s+(?:of\s+)?' . self::MONTH . '\b)' );
 		if ( $m && preg_match( '/[apn:]|mid/i', $m[1] . $m[2] ) ) {
 			$end_time   = self::parse_time( $m[2], null );
 			$start_time = self::parse_time( $m[1], $end_time );
@@ -107,7 +108,7 @@ class Natural_Language {
 
 		// End of the series.
 		$until = null;
-		$m     = $this->take( '\b(?:until|till|through|thru|ending(?:\s+on)?)\s+(' . self::date_pattern() . ')' );
+		$m     = $this->take( '\b(?:until|till|through|thru|ending(?:\s+on)?)\s+(?:the\s+)?(' . self::date_pattern() . ')' );
 		if ( $m ) {
 			$until = self::parse_date( $m[1], $today, true );
 		}
@@ -156,6 +157,30 @@ class Natural_Language {
 				$interval = 2;
 			}
 		}
+		// "Every second Tuesday", "every other Mon and Thu": a weekly rule with a gap.
+		// "The second Tuesday of the month" was taken above, so what is left here is every n weeks.
+		$day_list = self::DAY . '(?:\s*(?:,|&|and|\s)\s*(?:and\s+)?' . self::DAY . ')*';
+		if ( '' === $freq ) {
+			$m = $this->take( '\b(?:every|each)\s+(other|second|2nd|third|3rd|fourth|4th)\s+(' . $day_list . ')\b' );
+			if ( $m ) {
+				$gaps     = array(
+					'other'  => 2,
+					'second' => 2,
+					'2nd'    => 2,
+					'third'  => 3,
+					'3rd'    => 3,
+					'fourth' => 4,
+					'4th'    => 4,
+				);
+				$freq     = 'WEEKLY';
+				$interval = $gaps[ strtolower( $m[1] ) ];
+				preg_match_all( '/' . self::DAY . '/i', $m[2], $found );
+				foreach ( $found[0] as $token ) {
+					$by_day[] = self::day_code( $token );
+				}
+				$by_day = array_values( array_unique( $by_day ) );
+			}
+		}
 		if ( '' === $freq ) {
 			$m = $this->take( '\b(?:every|each)\s+(\d{1,2})\s+(days?|weeks?|months?|years?)\b' );
 			if ( $m ) {
@@ -188,8 +213,7 @@ class Natural_Language {
 		}
 
 		// Weekday lists: "every Tue and Thu", "on Tuesdays".
-		$day_list = self::DAY . '(?:\s*(?:,|&|and|\s)\s*(?:and\s+)?' . self::DAY . ')*';
-		$m        = $this->take( '\b(?:every|each)\s+(' . $day_list . ')\b' );
+		$m = $by_day ? null : $this->take( '\b(?:every|each)\s+(' . $day_list . ')\b' );
 		if ( ! $m && in_array( $freq, array( 'WEEKLY', '' ), true ) ) {
 			$m = $this->take( '\b(?:on\s+)?((?:' . self::DAY . ')(?<=s)(?:\s*(?:,|&|and)\s*(?:' . self::DAY . '))*)\b' );
 			if ( ! $m && 'WEEKLY' === $freq ) {
@@ -207,7 +231,7 @@ class Natural_Language {
 
 		// Start date.
 		$start_date = null;
-		$m          = $this->take( '\b(?:starting|beginning|begins|starts|from|on)?\s*(?:on\s+)?(' . self::date_pattern( false ) . ')' );
+		$m          = $this->take( '\b(?:starting|beginning|begins|starts|from|on)?\s*(?:on\s+)?(?:the\s+)?(' . self::date_pattern( false ) . ')' );
 		if ( $m ) {
 			$start_date = self::parse_date( $m[1], $today, false );
 		}

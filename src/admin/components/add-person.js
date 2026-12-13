@@ -94,7 +94,21 @@ export default function AddPerson( { eventId, data, onDone } ) {
 			notify: hasEmail && form.notify,
 			guests: form.guests.slice( 0, form.places - 1 ),
 		} )
-			.then( () => {
+			.then( ( saved ) => {
+				if ( hasEmail && form.notify && saved?.mail_failed ) {
+					notify(
+						sprintf(
+							/* translators: %s: person's name. */
+							__(
+								'%s added, but their confirmation email could not be sent.',
+								'rayetun-events-calendar'
+							),
+							form.name.trim()
+						)
+					);
+					onDone( true );
+					return;
+				}
 				notify(
 					hasEmail && form.notify
 						? sprintf(

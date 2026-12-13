@@ -243,6 +243,13 @@ class Courses {
 		if ( ! $by_organiser && 'confirmed' === $first['status'] ) {
 			self::tell_organiser( $rows, 'new' );
 		}
+		if ( ! $by_organiser && $rows && $rows[0] && Approvals::waiting( $rows[0] ) ) {
+			// The organiser confirms each booking: one request for the whole course.
+			Approvals::requested( $made, $token );
+		}
+		if ( ! $by_organiser ) {
+			Access_Contact::tell( $made );
+		}
 
 		return array(
 			'id'       => (int) $first['id'],
@@ -430,7 +437,7 @@ class Courses {
 		/* translators: %s: web address. */
 		$lines[] = sprintf( __( 'Event page: %s', 'rayetun-events-calendar' ), $event['permalink'] );
 		/* translators: %s: web address. */
-		$lines[] = sprintf( __( 'If your plans change, you can cancel the whole course here: %s', 'rayetun-events-calendar' ), self::cancel_url( $first, $event, $token ) );
+		$lines[] = sprintf( __( 'Cancel the whole course: %s', 'rayetun-events-calendar' ), self::cancel_url( $first, $event, $token ) );
 		$lines[] = __( 'To give up just one date, use "Already booked?" on the event page for a link to your booking.', 'rayetun-events-calendar' );
 		$lines   = array_merge( $lines, My_Bookings::email_lines() );
 		$lines[] = '';

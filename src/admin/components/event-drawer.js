@@ -33,6 +33,9 @@ const RSVP_DEFAULTS = {
 	link: 'booked',
 	series: 'date',
 	reminder: true,
+	approve: false,
+	waitlist: false,
+	contact: '',
 };
 
 const blank = ( defaults = {} ) => {
@@ -351,6 +354,10 @@ export default function EventDrawer( { target, onClose } ) {
 				series: [ 'all', 'either' ].includes( rsvp.series )
 					? rsvp.series
 					: 'date',
+				reminder: rsvp.reminder !== false,
+				approve: !! rsvp.approve,
+				waitlist: !! rsvp.waitlist,
+				contact: ( rsvp.contact || '' ).trim(),
 			},
 		};
 		if ( ! event.id && event.description.trim() ) {

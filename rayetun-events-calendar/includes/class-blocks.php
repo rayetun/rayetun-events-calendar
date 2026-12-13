@@ -57,119 +57,22 @@ class Blocks {
 		);
 		wp_set_script_translations( 'rayec-countdown', 'rayetun-events-calendar' );
 
-		$editor   = wp_script_is( 'rayec-calendar-block', 'registered' ) ? 'rayec-calendar-block' : null;
-		$category = array(
-			'type'    => 'integer',
-			'default' => 0,
-		);
-
+		// Each block's name, title, attributes and supports are in blocks/<name>/block.json;
+		// the markup is still written here, on the server, so every block works with JavaScript off.
 		$blocks = array(
-			'rayec/mini-calendar' => array(
-				'title'       => __( 'Mini calendar', 'rayetun-events-calendar' ),
-				'description' => __( 'A small month grid marking the days that have events.', 'rayetun-events-calendar' ),
-				'icon'        => 'calendar',
-				'attributes'  => array( 'category' => $category ),
-				'render'      => 'render_mini',
-				'shortcode'   => 'rayec_mini_calendar',
-			),
-			'rayec/upcoming'      => array(
-				'title'       => __( 'Upcoming events', 'rayetun-events-calendar' ),
-				'description' => __( 'The next few events, as a short list.', 'rayetun-events-calendar' ),
-				'icon'        => 'list-view',
-				'attributes'  => array(
-					'category' => $category,
-					'count'    => array(
-						'type'    => 'integer',
-						'default' => 5,
-					),
-					'images'   => array(
-						'type'    => 'boolean',
-						'default' => false,
-					),
-				),
-				'render'      => 'render_upcoming',
-				'shortcode'   => 'rayec_upcoming',
-			),
-			'rayec/countdown'     => array(
-				'title'       => __( 'Event countdown', 'rayetun-events-calendar' ),
-				'description' => __( 'How long until an event starts.', 'rayetun-events-calendar' ),
-				'icon'        => 'clock',
-				'attributes'  => array(
-					'category' => $category,
-					'eventId'  => array(
-						'type'    => 'integer',
-						'default' => 0,
-					),
-				),
-				'render'      => 'render_countdown',
-				'shortcode'   => 'rayec_countdown',
-			),
-			'rayec/register'      => array(
-				'title'       => __( 'Event registration', 'rayetun-events-calendar' ),
-				'description' => __( 'The registration form for one event, on any page.', 'rayetun-events-calendar' ),
-				'icon'        => 'groups',
-				'attributes'  => array(
-					'eventId'   => array(
-						'type'    => 'integer',
-						'default' => 0,
-					),
-					'layout'    => array(
-						'type'    => 'string',
-						'default' => '',
-					),
-					'showEvent' => array(
-						'type'    => 'boolean',
-						'default' => true,
-					),
-					'hints'     => array(
-						'type'    => 'boolean',
-						'default' => true,
-					),
-					'align'     => array(
-						'type'    => 'string',
-						'default' => '',
-					),
-				),
-				'render'      => 'render_register',
-				'shortcode'   => 'rayec_register',
-			),
-			'rayec/my-bookings'   => array(
-				'title'       => __( 'My bookings', 'rayetun-events-calendar' ),
-				'description' => __( 'Lets people see and cancel their places at every event, from a link emailed to them. No account needed.', 'rayetun-events-calendar' ),
-				'icon'        => 'tickets-alt',
-				'attributes'  => array(),
-				'render'      => 'render_my_bookings',
-				'shortcode'   => 'rayec_my_bookings',
-			),
+			'mini-calendar' => array( 'render_mini', 'rayec_mini_calendar' ),
+			'upcoming'      => array( 'render_upcoming', 'rayec_upcoming' ),
+			'countdown'     => array( 'render_countdown', 'rayec_countdown' ),
+			'register'      => array( 'render_register', 'rayec_register' ),
+			'my-bookings'   => array( 'render_my_bookings', 'rayec_my_bookings' ),
 		);
 
-		foreach ( $blocks as $name => $block ) {
+		foreach ( $blocks as $slug => $block ) {
 			register_block_type(
-				$name,
-				array(
-					'api_version'     => 3,
-					'title'           => $block['title'],
-					'description'     => $block['description'],
-					'category'        => 'widgets',
-					'icon'            => $block['icon'],
-					'keywords'        => array( 'events', 'calendar' ),
-					'attributes'      => array_merge( $block['attributes'], Frontend::look_attributes() ),
-					'supports'        => array_merge(
-						Frontend::look_supports(),
-						array(
-							'html'          => false,
-							// The booking card can go wide on a landing page, where the split template has room.
-							'align'         => 'rayec/register' === $name ? array( 'wide', 'full' ) : false,
-							// The booking card books in place with the Interactivity API.
-							'interactivity' => 'rayec/register' === $name,
-						)
-					),
-					'editor_script'   => $editor,
-					'editor_style'    => 'rayec-frontend',
-					'render_callback' => array( __CLASS__, $block['render'] ),
-				)
+				RAYEC_DIR . 'blocks/' . $slug,
+				array( 'render_callback' => array( __CLASS__, $block[0] ) )
 			);
-			add_shortcode( $block['shortcode'], array( __CLASS__, $block['render'] ) );
+			add_shortcode( $block[1], array( __CLASS__, $block[0] ) );
 		}
 	}
 

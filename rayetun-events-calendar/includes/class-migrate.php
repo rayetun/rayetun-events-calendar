@@ -147,17 +147,22 @@ class Migrate {
 	 * @return array<int, \WP_Post>
 	 */
 	private static function their_events( int $offset, int $limit ): array {
-		return get_posts(
-			array(
-				'post_type'      => self::EVENT,
-				'post_status'    => array( 'publish', 'draft', 'pending', 'private', 'future' ),
-				'posts_per_page' => $limit,
-				'offset'         => $offset,
-				'orderby'        => 'ID',
-				'order'          => 'ASC',
-				'no_found_rows'  => true,
+		global $wpdb;
+
+		// Straight from the posts table. While their plugin is active it rewrites
+		// queries for its events to go through its own tables, which leaves out an
+		// event with no date and, with Pro, lists a repeating event once per date.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- read once per batch during a migration.
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND post_status IN ('publish', 'draft', 'pending', 'private', 'future') ORDER BY ID ASC LIMIT %d OFFSET %d",
+				self::EVENT,
+				$limit,
+				$offset
 			)
 		);
+
+		return array_values( array_filter( array_map( 'get_post', array_map( 'intval', (array) $ids ) ) ) );
 	}
 
 	/**
@@ -204,7 +209,7 @@ class Migrate {
 						'title'    => $data['title'],
 						'start'    => $data['start'],
 						'all_day'  => $data['all_day'],
-						'repeats'  => false,
+						'repeats'  => '' !== $data['rrule'],
 						'location' => $data['venue_name'],
 						'action'   => $action,
 						'note'     => $note,
@@ -270,6 +275,8 @@ class Migrate {
 				'description'  => $data['description'],
 				'start'        => $data['start'],
 				'end'          => $data['end'],
+				'rrule'        => $data['rrule'],
+				'exdates'      => $data['exdates'],
 				'all_day'      => $data['all_day'],
 				'timezone'     => $data['timezone'],
 				'event_status' => $data['status'],
@@ -419,19 +426,21 @@ class Migrate {
 			$description .= "\n\n" . '<p><a href="' . esc_url( $website ) . '" rel="noopener">' . esc_html__( 'Event website', 'rayetun-events-calendar' ) . '</a></p>';
 		}
 
-		$recurrence = get_post_meta( $post->ID, '_EventRecurrence', true );
-		$note       = ( $recurrence && ( ! is_array( $recurrence ) || ! empty( $recurrence ) ) )
-			? __( 'It repeats in The Events Calendar Pro, which keeps its rules in its own format. It comes across as a single event; set the repeat here.', 'rayetun-events-calendar' )
-			: '';
+		$zone   = in_array( $zone, timezone_identifiers_list(), true ) ? $zone : wp_timezone()->getName();
+		$start  = '' !== $start ? str_replace( ' ', 'T', substr( $start, 0, 16 ) ) : '';
+		$end    = '' !== $end ? str_replace( ' ', 'T', substr( $end, 0, 16 ) ) : '';
+		$repeat = self::repeat( $post->ID, $zone, $start, $end );
 
 		return array(
 			'title'           => (string) $post->post_title,
 			'description'     => $description,
 			'excerpt'         => (string) $post->post_excerpt,
-			'start'           => '' !== $start ? str_replace( ' ', 'T', substr( $start, 0, 16 ) ) : '',
-			'end'             => '' !== $end ? str_replace( ' ', 'T', substr( $end, 0, 16 ) ) : '',
+			'start'           => $repeat['start'],
+			'end'             => $repeat['end'],
+			'rrule'           => $repeat['rrule'],
+			'exdates'         => $repeat['exdates'],
 			'all_day'         => 'yes' === strtolower( (string) get_post_meta( $post->ID, '_EventAllDay', true ) ),
-			'timezone'        => in_array( $zone, timezone_identifiers_list(), true ) ? $zone : wp_timezone()->getName(),
+			'timezone'        => $zone,
 			'cost'            => (string) get_post_meta( $post->ID, '_EventCost', true ),
 			'status'          => $status,
 			'venue_id'        => $venue,
@@ -439,8 +448,118 @@ class Migrate {
 			'organizer_id'    => $organizers[0] ?? 0,
 			'thumbnail_id'    => (int) get_post_thumbnail_id( $post->ID ),
 			'paths'           => self::their_paths( $post ),
-			'recurrence_note' => $note,
+			'recurrence_note' => $repeat['note'],
 		);
+	}
+
+	/**
+	 * How one of their events repeats, read from the dates it has.
+	 *
+	 * The Events Calendar keeps every date of an event in its own occurrences
+	 * table, and The Events Calendar Pro fills that table for a repeating
+	 * event. Reading the dates, rather than Pro's own rule format, means the
+	 * repeat comes across whichever version made it, and with the dates the
+	 * owner actually removed left out. The rule found is checked by expanding
+	 * it again, so it only ever gives back exactly their dates.
+	 *
+	 * @param int    $post_id Their event.
+	 * @param string $zone    The event's time zone.
+	 * @param string $start   Their start, as "Y-m-dTH:i".
+	 * @param string $end     Their end, as "Y-m-dTH:i".
+	 * @return array{start: string, end: string, rrule: string, exdates: array<int, string>, note: string}
+	 */
+	private static function repeat( int $post_id, string $zone, string $start, string $end ): array {
+		$single = array(
+			'start'   => $start,
+			'end'     => $end,
+			'rrule'   => '',
+			'exdates' => array(),
+			'note'    => '',
+		);
+
+		$tz    = new \DateTimeZone( $zone );
+		$dates = array();
+		foreach ( self::their_dates( $post_id ) as $value ) {
+			$date = \DateTimeImmutable::createFromFormat( 'Y-m-d H:i:s', $value, $tz );
+			if ( $date ) {
+				$dates[] = $date;
+			}
+		}
+
+		if ( count( $dates ) < 2 ) {
+			// No dates table to read, as on a site that has not moved to their
+			// newer storage: Pro's own flag is all there is to go on.
+			$recurrence = get_post_meta( $post_id, '_EventRecurrence', true );
+			if ( ! $dates && $recurrence && ( ! is_array( $recurrence ) || ! empty( $recurrence['rules'] ) ) ) {
+				$single['note'] = __( 'It repeats in The Events Calendar Pro, but its dates could not be read. It comes across as a single event; set the repeat here.', 'rayetun-events-calendar' );
+			}
+			return $single;
+		}
+
+		$found = Recurrence::from_dates( $dates );
+		if ( ! $found ) {
+			$single['note'] = sprintf(
+				/* translators: %d: how many dates the event has. */
+				_n( 'It has %d date that follows no single repeat. It comes across with its first date; add the others here.', 'It has %d dates that follow no single repeat. It comes across with its first date; add the others here.', count( $dates ), 'rayetun-events-calendar' ),
+				count( $dates )
+			);
+			return $single;
+		}
+
+		// The series starts on its first date, which need not be the one they saved:
+		// that date may since have been removed. The length stays the same.
+		$length = 0;
+		if ( '' !== $start && '' !== $end ) {
+			$length = max( 0, strtotime( $end ) - strtotime( $start ) );
+		}
+		$first = $dates[0];
+		foreach ( $dates as $date ) {
+			$first = $date < $first ? $date : $first;
+		}
+
+		$note = sprintf(
+			/* translators: %s: how the event repeats, such as "Every week on Tuesday". */
+			__( 'Repeats: %s.', 'rayetun-events-calendar' ),
+			Recurrence::describe( $found['rrule'], $first )
+		);
+		if ( $found['exdates'] ) {
+			$note .= ' ' . sprintf(
+				/* translators: %d: how many dates are left out. */
+				_n( '%d date they removed stays removed.', '%d dates they removed stay removed.', count( $found['exdates'] ), 'rayetun-events-calendar' ),
+				count( $found['exdates'] )
+			);
+		}
+
+		return array(
+			'start'   => $first->format( 'Y-m-d\TH:i' ),
+			'end'     => $first->modify( '+' . $length . ' seconds' )->format( 'Y-m-d\TH:i' ),
+			'rrule'   => $found['rrule'],
+			'exdates' => $found['exdates'],
+			'note'    => $note,
+		);
+	}
+
+	/**
+	 * Every start of one of their events, from their occurrences table.
+	 *
+	 * @param int $post_id Their event.
+	 * @return array<int, string> Local starts, as "Y-m-d H:i:s".
+	 */
+	private static function their_dates( int $post_id ): array {
+		global $wpdb;
+		static $table = null;
+
+		if ( null === $table ) {
+			$name = $wpdb->prefix . 'tec_occurrences';
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- asking whether their table exists.
+			$table = $name === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $name ) ) ) ? $name : '';
+		}
+		if ( '' === $table ) {
+			return array();
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- their table, read once during a migration.
+		return (array) $wpdb->get_col( $wpdb->prepare( 'SELECT start_date FROM %i WHERE post_id = %d ORDER BY start_date ASC LIMIT 1001', $table, $post_id ) );
 	}
 
 	/**

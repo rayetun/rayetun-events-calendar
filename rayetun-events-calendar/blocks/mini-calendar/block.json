@@ -1,0 +1,56 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "rayec/mini-calendar",
+	"title": "Mini calendar",
+	"category": "widgets",
+	"icon": "calendar",
+	"description": "A small month grid marking the days that have events.",
+	"keywords": [
+		"events",
+		"calendar"
+	],
+	"textdomain": "rayetun-events-calendar",
+	"attributes": {
+		"category": {
+			"type": "integer",
+			"default": 0
+		},
+		"accent": {
+			"type": "string",
+			"default": ""
+		},
+		"corners": {
+			"type": "string",
+			"default": "",
+			"enum": [
+				"",
+				"square",
+				"round"
+			]
+		},
+		"accentText": {
+			"type": "string",
+			"default": ""
+		}
+	},
+	"supports": {
+		"color": {
+			"text": true,
+			"background": true,
+			"link": false
+		},
+		"typography": {
+			"fontSize": true
+		},
+		"spacing": {
+			"margin": true,
+			"padding": true
+		},
+		"html": false,
+		"align": false,
+		"interactivity": false
+	},
+	"editorScript": "rayec-calendar-block",
+	"editorStyle": "rayec-frontend"
+}

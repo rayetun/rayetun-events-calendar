@@ -62,6 +62,11 @@ add_filter(
 	2
 );
 
+// These checks read the words of each email, so they ask for the plain
+// text alone. The designed version is checked in EmailTest and in
+// approval-waitlist-check.php.
+add_filter( 'rayec_email_html', '__return_empty_string' );
+
 $passed = 0;
 $failed = 0;
 $check  = static function ( string $what, bool $ok, string $detail = '' ) use ( &$passed, &$failed ) {

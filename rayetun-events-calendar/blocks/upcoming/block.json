@@ -1,0 +1,64 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "rayec/upcoming",
+	"title": "Upcoming events",
+	"category": "widgets",
+	"icon": "list-view",
+	"description": "The next few events, as a short list.",
+	"keywords": [
+		"events",
+		"calendar"
+	],
+	"textdomain": "rayetun-events-calendar",
+	"attributes": {
+		"category": {
+			"type": "integer",
+			"default": 0
+		},
+		"count": {
+			"type": "integer",
+			"default": 5
+		},
+		"images": {
+			"type": "boolean",
+			"default": false
+		},
+		"accent": {
+			"type": "string",
+			"default": ""
+		},
+		"corners": {
+			"type": "string",
+			"default": "",
+			"enum": [
+				"",
+				"square",
+				"round"
+			]
+		},
+		"accentText": {
+			"type": "string",
+			"default": ""
+		}
+	},
+	"supports": {
+		"color": {
+			"text": true,
+			"background": true,
+			"link": false
+		},
+		"typography": {
+			"fontSize": true
+		},
+		"spacing": {
+			"margin": true,
+			"padding": true
+		},
+		"html": false,
+		"align": false,
+		"interactivity": false
+	},
+	"editorScript": "rayec-calendar-block",
+	"editorStyle": "rayec-frontend"
+}

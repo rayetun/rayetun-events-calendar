@@ -49,16 +49,22 @@ foreach ( get_posts(
 	}
 }
 
-$mails = array();
+$mails   = array();
+$mail_ok = true;
 add_filter(
 	'pre_wp_mail',
-	static function ( $short, $atts ) use ( &$mails ) {
+	static function ( $short, $atts ) use ( &$mails, &$mail_ok ) {
 		$mails[] = $atts;
-		return true;
+		return $mail_ok;
 	},
 	10,
 	2
 );
+
+// These checks read the words of each email, so they ask for the plain
+// text alone. The designed version is checked in EmailTest and in
+// approval-waitlist-check.php.
+add_filter( 'rayec_email_html', '__return_empty_string' );
 
 $passed = 0;
 $failed = 0;
@@ -492,6 +498,73 @@ $check( 'export finds every registration for an address', 1 === count( $export['
 $erase = Registrations::erase( 'xan@example.com' );
 $row   = Registrations::get( $x['id'] );
 $check( 'erase removes the name and address but keeps the place counted', 1 === $erase['items_removed'] && 'xan@example.com' !== $row->email && 'Xan' !== $row->name && 'confirmed' === $row->status );
+
+/*
+ * What people are told when their email does not go out.
+ */
+echo "\nWhen the email cannot be sent\n";
+$box = static function ( array $params ) use ( $sid ): string {
+	$was  = $_GET; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	$_GET = $params;
+	$html = ( new ReflectionMethod( Registrations::class, 'status_box' ) )->invoke( null, Event::get( $sid ) );
+	$_GET = $was;
+	return wp_strip_all_tags( (string) $html );
+};
+$url = home_url( '/events/x/?rayec_registered=1#status' );
+$log = get_option( 'rayec_mail_log', null );
+
+// The series was postponed above; a postponed event takes no bookings.
+Event::save( array( 'event_status' => 'scheduled' ), $sid );
+Event::forget();
+$series = Event::get( $sid );
+$dates  = Registrations::upcoming_dates( $series );
+
+$mail_ok = false;
+$zed     = Registrations::register(
+	$series,
+	array(
+		'start' => $dates[2]['start'],
+		'name'  => 'Zed',
+		'email' => 'Zed@example.com',
+	)
+);
+$mail_ok = true;
+$check( 'a failed email does not lose the booking', is_array( $zed ) && 'confirmed' === $zed['status'], is_wp_error( $zed ) ? $zed->get_error_message() : '' );
+$check( 'the failure is known for that address, whatever its case', Registrations::mail_failed( 'zed@example.com' ) && Registrations::mail_failed( 'ZED@example.com' ) );
+$check( 'and for nobody else', ! Registrations::mail_failed( 'yas@example.com' ) && ! Registrations::mail_failed( 'nobody@example.com' ) );
+$check( 'the address they go back to says so, before its #', home_url( '/events/x/?rayec_registered=1&rayec_mail=failed#status' ) === Registrations::mail_note( $url, 'zed@example.com' ), Registrations::mail_note( $url, 'zed@example.com' ) );
+$check( 'and is left alone when the email went', Registrations::mail_note( $url, 'yas@example.com' ) === $url );
+
+$id_param = array( 'rayec_registered' => (string) $sid );
+$check( 'sent: they are told it was emailed', false !== strpos( $box( $id_param ), 'We have emailed you the details' ) );
+$said = $box( $id_param + array( 'rayec_mail' => 'failed' ) );
+$check( 'not sent: the place is booked, and nothing claims an email', false !== strpos( $said, 'Your place is booked, but the email' ) && false === strpos( $said, 'We have emailed' ), $said );
+foreach ( array( 'waitlist', 'requested' ) as $state ) {
+	$said = $box(
+		$id_param + array(
+			'rayec_state' => $state,
+			'rayec_mail'  => 'failed',
+		)
+	);
+	$check( "not sent, {$state}: nothing claims an email", false !== strpos( $said, 'could not be sent' ) && false === strpos( $said, 'We have emailed' ), $said );
+}
+
+$words = static function ( $notice, $state, $event, $emailed ) {
+	$notice['text'] = $state . '|' . (int) $event['id'] . '|' . ( $emailed ? 'sent' : 'not sent' ) . '<b>';
+	return $notice;
+};
+add_filter( 'rayec_booking_notice', $words, 10, 4 );
+$check( 'rayec_booking_notice changes the words', false !== strpos( $box( $id_param ), 'registered|' . $sid . '|sent' ) && false !== strpos( $box( $id_param + array( 'rayec_mail' => 'failed' ) ), '|not sent' ) );
+remove_filter( 'rayec_booking_notice', $words, 10 );
+
+// The dashboard says the same: the answer to a change carries whether the email failed.
+$mail_ok = false;
+$ask     = new WP_REST_Request( 'PUT', '/rayec/v1/registrations/' . $zed['id'] );
+$ask->set_param( 'status', 'cancelled' );
+$reply   = rest_do_request( $ask );
+$mail_ok = true;
+$check( 'the dashboard is told the email failed', 200 === $reply->get_status() && true === ( $reply->get_data()['mail_failed'] ?? null ), (string) $reply->get_status() );
+null === $log ? delete_option( 'rayec_mail_log' ) : update_option( 'rayec_mail_log', $log, false );
 
 /*
  * Tidy up.

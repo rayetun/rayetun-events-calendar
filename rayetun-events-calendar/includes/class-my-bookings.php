@@ -606,7 +606,19 @@ final class My_Bookings {
 		Registrations::set_status( $id, 'cancelled', 'attendee' );
 		$back = self::back_url();
 		$back = '' !== $key ? add_query_arg( 'rayec_manage', $key, $back ) : $back;
-		wp_safe_redirect( add_query_arg( 'rayec_done', 'cancelled', $back ) . '#rayec-mine' );
+		wp_safe_redirect(
+			Registrations::mail_note(
+				add_query_arg(
+					array(
+						'rayec_done' => 'cancelled',
+						// Not "rayec_event": that is the post type's own query, and would look for an event.
+						'rayec_of'   => (string) (int) $row->event_id,
+					),
+					$back
+				),
+				(string) $row->email
+			) . '#rayec-mine'
+		);
 		exit;
 	}
 
@@ -730,8 +742,19 @@ final class My_Bookings {
 		}
 
 		if ( 'cancelled' === Frontend::param( 'rayec_done' ) ) {
-			$html .= '<div class="rayec-notice rayec-notice--ok" role="status"><p><strong>' . esc_html__( 'That booking has been cancelled.', 'rayetun-events-calendar' ) . '</strong> ' . esc_html__( 'We have emailed you to confirm it.', 'rayetun-events-calendar' ) . '</p></div>';
+			$event = Event::get( absint( Frontend::param( 'rayec_of' ) ) );
+			$html .= Registrations::notice_html(
+				Registrations::notice(
+					'cancelled',
+					$event ? $event : array(),
+					__( 'That booking has been cancelled.', 'rayetun-events-calendar' ),
+					__( 'We have emailed you to confirm it.', 'rayetun-events-calendar' ),
+					__( 'The email confirming it could not be sent.', 'rayetun-events-calendar' )
+				),
+				' role="status"'
+			);
 		}
+
 		if ( '' !== ( self::$form['list_error'] ?? '' ) ) {
 			$html .= '<div class="rayec-notice rayec-notice--error" role="alert"><p>' . esc_html( self::$form['list_error'] ) . '</p></div>';
 		}

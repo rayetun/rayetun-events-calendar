@@ -177,6 +177,41 @@ export default function BookingsTab( { drawer } ) {
 					<ToggleControl
 						__nextHasNoMarginBottom
 						label={ __(
+							'Approve each booking',
+							'rayetun-events-calendar'
+						) }
+						help={
+							rsvp.approve
+								? __(
+										'Bookings hold their place and wait for you in Who is coming. Approving sends the confirmation; declining lets the place go and tells the person.',
+										'rayetun-events-calendar'
+								  )
+								: __(
+										'Off: everyone who books has a place straight away.',
+										'rayetun-events-calendar'
+								  )
+						}
+						checked={ !! rsvp.approve }
+						onChange={ ( approve ) => setRsvp( { approve } ) }
+					/>
+					{ rsvp.capacity > 0 && (
+						<ToggleControl
+							__nextHasNoMarginBottom
+							label={ __(
+								'Keep a waiting list when a date is full',
+								'rayetun-events-calendar'
+							) }
+							help={ __(
+								'When a place comes free, the first in line gets it and is emailed their confirmation. Not for a course booked as a whole.',
+								'rayetun-events-calendar'
+							) }
+							checked={ !! rsvp.waitlist }
+							onChange={ ( waitlist ) => setRsvp( { waitlist } ) }
+						/>
+					) }
+					<ToggleControl
+						__nextHasNoMarginBottom
+						label={ __(
 							'Ask about access requirements',
 							'rayetun-events-calendar'
 						) }
@@ -187,6 +222,23 @@ export default function BookingsTab( { drawer } ) {
 						checked={ rsvp.access }
 						onChange={ ( access ) => setRsvp( { access } ) }
 					/>
+					{ rsvp.access && (
+						<TextControl
+							__nextHasNoMarginBottom
+							__next40pxDefaultSize
+							type="email"
+							label={ __(
+								'Access contact for this event',
+								'rayetun-events-calendar'
+							) }
+							help={ __(
+								'Gets each access request by email as soon as it is made. Leave empty to use the one in Settings, if there is one.',
+								'rayetun-events-calendar'
+							) }
+							value={ rsvp.contact || '' }
+							onChange={ ( contact ) => setRsvp( { contact } ) }
+						/>
+					) }
 					<ToggleControl
 						__nextHasNoMarginBottom
 						label={ __(

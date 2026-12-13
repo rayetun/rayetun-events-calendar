@@ -94,7 +94,24 @@ $check( 'the stylesheet asks nothing of .alignwide', ! preg_match( '/\.alignwide
  * The event page, as a visitor gets it.
  */
 echo "\nThe event page\n";
-$event = get_page_by_path( 'jazz-in-the-hall', OBJECT, Post_Types::EVENT );
+// Any published event that still has a date to book: a demo event whose
+// date has passed has no booking card, and so no booking layout.
+$event = null;
+foreach ( get_posts(
+	array(
+		'post_type'      => Post_Types::EVENT,
+		'post_status'    => 'publish',
+		'posts_per_page' => 50,
+		'meta_key'       => '_rayec_rsvp', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- a test script.
+		'meta_value'     => '1', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- a test script.
+	)
+) as $candidate ) {
+	$data = \RayEtun\EventsCalendar\Event::get( $candidate->ID );
+	if ( $data && \RayEtun\EventsCalendar\Registrations::is_open( $data ) && \RayEtun\EventsCalendar\Registrations::upcoming_dates( $data, 1, true ) ) {
+		$event = $candidate;
+		break;
+	}
+}
 if ( $event ) {
 	$response = wp_remote_get( get_permalink( $event ), array( 'timeout' => 30 ) );
 	$html     = (string) wp_remote_retrieve_body( $response );
@@ -102,8 +119,13 @@ if ( $event ) {
 	$check( 'the booking layout is there', false !== strpos( $html, '<div class="rayec-event-layout">' ) );
 	$check( 'and has no theme class for its width', ! preg_match( '/rayec-event-layout[^"]*alignwide/', $html ) );
 	$check( 'the stylesheet link carries the file version', (bool) preg_match( '/frontend\.css\?ver=' . preg_quote( RAYEC_VERSION, '/' ) . '\.\d+/', $html ) );
+	if ( wp_is_block_theme() && false !== strpos( $html, 'rayec-event-page' ) ) {
+		// The plugin's own template: the CSS lines the picture and title up
+		// with the description through these classes.
+		$check( 'the template marks its main, picture and title', false !== strpos( $html, 'rayec-event-page__image' ) && false !== strpos( $html, 'rayec-event-page__title' ) );
+	}
 } else {
-	$check( 'the demo event "jazz-in-the-hall" exists on this site', false );
+	$check( 'this site has an event with a date still to book', false );
 }
 
 /*

@@ -20,6 +20,7 @@ import {
 	Loading,
 	ErrorNote,
 } from '../components/ui';
+import EmailPreview from '../components/email-preview';
 
 /** The booking form templates; the same three the PHP side knows. */
 export const BOOKING_LAYOUTS = [
@@ -554,6 +555,42 @@ export default function Settings() {
 			),
 		},
 		{
+			key: 'access_contact',
+			label: __( 'Access contact', 'rayetun-events-calendar' ),
+			help: __(
+				'Whoever arranges captions, interpreters or step-free access. They get each access request the moment it is made, with the person’s name and date. Leave empty if the registration emails above are enough. Each event can name its own.',
+				'rayetun-events-calendar'
+			),
+			render: ( props ) => (
+				<TextControl
+					{ ...props }
+					type="email"
+					value={ form.access_contact || '' }
+					onChange={ ( value ) => set( { access_contact: value } ) }
+				/>
+			),
+		},
+		{
+			key: 'email_style',
+			label: __( 'Designed emails', 'rayetun-events-calendar' ),
+			help: __(
+				'Booking emails with your accent colour, a heading and buttons, sent with a plain-text version alongside. Off: plain text only.',
+				'rayetun-events-calendar'
+			),
+			toggle: true,
+			render: ( props ) => (
+				<ToggleControl
+					__nextHasNoMarginBottom
+					label={ props.label }
+					help={ props.help }
+					checked={ form.email_style !== 'plain' }
+					onChange={ ( value ) =>
+						set( { email_style: value ? 'designed' : 'plain' } )
+					}
+				/>
+			),
+		},
+		{
 			key: 'booking_layout',
 			label: __( 'Booking form', 'rayetun-events-calendar' ),
 			help: __(
@@ -727,6 +764,13 @@ export default function Settings() {
 					</div>
 				</form>
 			</Panel>
+
+			{ ! needle && (
+				<EmailPreview
+					plain={ data.email_style === 'plain' }
+					accent={ data.accent }
+				/>
+			) }
 
 			{ ! needle && (
 				<Panel

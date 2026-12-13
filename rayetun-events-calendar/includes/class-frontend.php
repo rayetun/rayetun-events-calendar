@@ -100,41 +100,10 @@ class Frontend {
 			wp_set_script_translations( 'rayec-calendar-block', 'rayetun-events-calendar' );
 		}
 
+		// Name, title, attributes and supports: blocks/calendar/block.json.
 		register_block_type(
-			'rayec/calendar',
-			array(
-				'api_version'     => 3,
-				'title'           => __( 'Events Calendar', 'rayetun-events-calendar' ),
-				'description'     => __( 'A month, week, day or list calendar of your events.', 'rayetun-events-calendar' ),
-				'category'        => 'widgets',
-				'icon'            => 'calendar-alt',
-				'keywords'        => array( 'events', 'calendar', 'schedule' ),
-				'attributes'      => array_merge(
-					array(
-						'view'     => array(
-							'type'    => 'string',
-							'default' => '',
-							'enum'    => array( '', 'month', 'week', 'day', 'list' ),
-						),
-						'category' => array(
-							'type'    => 'integer',
-							'default' => 0,
-						),
-					),
-					self::look_attributes()
-				),
-				'supports'        => array_merge(
-					self::look_supports(),
-					array(
-						'align'         => array( 'wide', 'full' ),
-						'html'          => false,
-						'interactivity' => true,
-					)
-				),
-				'editor_script'   => is_readable( $asset_file ) ? 'rayec-calendar-block' : null,
-				'editor_style'    => 'rayec-frontend',
-				'render_callback' => array( __CLASS__, 'render_calendar' ),
-			)
+			RAYEC_DIR . 'blocks/calendar',
+			array( 'render_callback' => array( __CLASS__, 'render_calendar' ) )
 		);
 	}
 
@@ -1796,13 +1765,7 @@ class Frontend {
 			if ( '' !== $still ) {
 				$html  = '<figure class="rayec-map is-still">';
 				$html .= '<img src="' . esc_url( $still ) . '" width="' . (int) Map::WIDTH . '" height="' . (int) Map::HEIGHT . '" alt="' . esc_attr( $title ) . '" loading="lazy" decoding="async">';
-				$html .= '<figcaption>' . wp_kses_post(
-					sprintf(
-						/* translators: %s: a link reading "OpenStreetMap contributors". */
-						__( 'Map data from %s.', 'rayetun-events-calendar' ),
-						'<a href="https://www.openstreetmap.org/copyright" rel="noopener">' . esc_html__( 'OpenStreetMap contributors', 'rayetun-events-calendar' ) . '</a>'
-					)
-				) . '</figcaption>';
+				$html .= '<figcaption>' . Map::attribution() . '</figcaption>';
 				return $html . '</figure>';
 			}
 			// Nothing built yet: fall through to the ask-first map for now.

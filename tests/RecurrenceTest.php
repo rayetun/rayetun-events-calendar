@@ -455,4 +455,108 @@ final class RecurrenceTest extends TestCase {
 			Recurrence::normalize( 'FREQ=WEEKLY;BYDAY=MO,WE;COUNT=4' )
 		);
 	}
+
+	/**
+	 * Find the rule for a list of local starts.
+	 *
+	 * @param array<int, string> $starts Local starts, "Y-m-d H:i".
+	 * @param string             $zone   Time zone name.
+	 * @return array{rrule: string, exdates: array<int, string>}|null
+	 */
+	private function rule_for( array $starts, string $zone = 'Europe/London' ): ?array {
+		$tz = new DateTimeZone( $zone );
+		return Recurrence::from_dates( array_map( static fn( string $s ) => new DateTimeImmutable( $s, $tz ), $starts ) );
+	}
+
+	/**
+	 * Expanding a found rule, less its skipped dates, gives back exactly the input.
+	 *
+	 * @param array<int, string> $starts Local starts, "Y-m-d H:i".
+	 * @param string             $zone   Time zone name.
+	 * @return void
+	 */
+	private function assert_round_trip( array $starts, string $zone = 'Europe/London' ): void {
+		$found = $this->rule_for( $starts, $zone );
+		$this->assertNotSame( null, $found );
+		$made = array_values(
+			array_filter(
+				$this->dates( $starts[0], $zone, $found['rrule'], 'Y-m-d H:i' ),
+				static fn( string $d ) => ! in_array( substr( $d, 0, 10 ), $found['exdates'], true )
+			)
+		);
+		$this->assertSame( $starts, $made );
+	}
+
+	/**
+	 * Weekly dates come back as a weekly rule, across a clock change.
+	 *
+	 * @return void
+	 */
+	public function test_weekly_dates_become_a_weekly_rule(): void {
+		$starts = array( '2027-03-16 18:00', '2027-03-23 18:00', '2027-03-30 18:00', '2027-04-06 18:00' );
+		$this->assertSame( 'FREQ=WEEKLY;BYDAY=TU;UNTIL=20270406', $this->rule_for( $starts )['rrule'] );
+		$this->assert_round_trip( $starts );
+	}
+
+	/**
+	 * A removed date is kept out, as a skipped date.
+	 *
+	 * @return void
+	 */
+	public function test_a_removed_date_stays_removed(): void {
+		$starts = array( '2027-01-05 10:00', '2027-01-12 10:00', '2027-01-26 10:00', '2027-02-02 10:00', '2027-02-09 10:00', '2027-02-16 10:00' );
+		$found  = $this->rule_for( $starts );
+		$this->assertSame( 'FREQ=WEEKLY;BYDAY=TU;UNTIL=20270216', $found['rrule'] );
+		$this->assertSame( array( '2027-01-19' ), $found['exdates'] );
+		$this->assert_round_trip( $starts );
+	}
+
+	/**
+	 * Two days a week, and every other week.
+	 *
+	 * @return void
+	 */
+	public function test_several_days_and_every_other_week(): void {
+		$this->assertSame( 'FREQ=WEEKLY;BYDAY=MO,TH;UNTIL=20270118', $this->rule_for( array( '2027-01-04 09:00', '2027-01-07 09:00', '2027-01-11 09:00', '2027-01-14 09:00', '2027-01-18 09:00' ) )['rrule'] );
+		$this->assertSame( 'FREQ=WEEKLY;INTERVAL=2;BYDAY=WE;UNTIL=20270210', $this->rule_for( array( '2027-01-13 19:30', '2027-01-27 19:30', '2027-02-10 19:30' ) )['rrule'] );
+	}
+
+	/**
+	 * Monthly by weekday, by the last weekday, and by the day of the month.
+	 *
+	 * @return void
+	 */
+	public function test_monthly_dates_become_a_monthly_rule(): void {
+		$second_tuesdays = array( '2027-01-12 19:00', '2027-02-09 19:00', '2027-03-09 19:00', '2027-04-13 19:00' );
+		$this->assertSame( 'FREQ=MONTHLY;BYDAY=2TU;UNTIL=20270413', $this->rule_for( $second_tuesdays )['rrule'] );
+		$this->assert_round_trip( $second_tuesdays );
+
+		$last_fridays = array( '2027-01-29 20:00', '2027-02-26 20:00', '2027-03-26 20:00', '2027-04-30 20:00' );
+		$this->assertSame( 'FREQ=MONTHLY;BYDAY=-1FR;UNTIL=20270430', $this->rule_for( $last_fridays )['rrule'] );
+
+		$fifteenths = array( '2027-01-15 12:00', '2027-02-15 12:00', '2027-03-15 12:00' );
+		$this->assertSame( 'FREQ=MONTHLY;BYMONTHDAY=15;UNTIL=20270315', $this->rule_for( $fifteenths )['rrule'] );
+	}
+
+	/**
+	 * Every day, every few days, and every year.
+	 *
+	 * @return void
+	 */
+	public function test_daily_and_yearly_dates(): void {
+		$this->assertSame( 'FREQ=DAILY;UNTIL=20270604', $this->rule_for( array( '2027-06-01 08:00', '2027-06-02 08:00', '2027-06-03 08:00', '2027-06-04 08:00' ) )['rrule'] );
+		$this->assertSame( 'FREQ=DAILY;INTERVAL=3;UNTIL=20270610', $this->rule_for( array( '2027-06-01 08:00', '2027-06-04 08:00', '2027-06-07 08:00', '2027-06-10 08:00' ) )['rrule'] );
+		$this->assertSame( 'FREQ=YEARLY;UNTIL=20290704', $this->rule_for( array( '2027-07-04 11:00', '2028-07-04 11:00', '2029-07-04 11:00' ) )['rrule'] );
+	}
+
+	/**
+	 * Dates that follow no rule, or change time, are not forced into one.
+	 *
+	 * @return void
+	 */
+	public function test_irregular_dates_find_no_rule(): void {
+		$this->assertSame( null, $this->rule_for( array( '2027-01-04 09:00', '2027-01-05 09:00', '2027-01-19 09:00', '2027-03-02 09:00' ) ) );
+		$this->assertSame( null, $this->rule_for( array( '2027-01-04 09:00', '2027-01-11 10:00', '2027-01-18 09:00' ) ) );
+		$this->assertSame( null, $this->rule_for( array( '2027-01-04 09:00' ) ) );
+	}
 }

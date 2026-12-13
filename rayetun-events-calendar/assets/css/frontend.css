@@ -1001,6 +1001,46 @@
 	}
 }
 
+/* The plugin's own event template (block themes). Where the box shows, the
+   page is one centred block: the picture spans the description and the box,
+   and the title starts where the description starts. The template's main is
+   the container and the layout takes its full width, so both measure the
+   same space. A template changed in the Site Editor loses these classes and
+   keeps the layout above. */
+.rayec-event-page {
+	--rayec-aside: 348px; /* the box (300px) and the gap before it (48px) */
+	container: rayec-page / inline-size;
+}
+
+.rayec-event-page .rayec-event-layout.rayec-event-layout {
+	max-width: 100%;
+}
+
+@container rayec-page (min-width: 980px) {
+	/* Two columns at every width from here: the margin variant above would
+	   move the description back under a title that has moved. */
+	.rayec-event-page .rayec-event-layout__grid {
+		grid-template-columns: minmax(0, var(--wp--style--global--content-size, 680px)) minmax(240px, 300px);
+		gap: 48px;
+	}
+
+	.rayec-event-page .rayec-event-layout__main,
+	.rayec-event-page .rayec-stick {
+		grid-column: auto;
+	}
+
+	.rayec-event-page:has(.rayec-event-layout) > .rayec-event-page__image {
+		max-width: min(100%, var(--wp--style--global--content-size, 680px) + var(--rayec-aside));
+	}
+
+	/* The description's left edge is always half the box and gap left of
+	   centre, whatever the width, so the title moves by that much. */
+	.rayec-event-page:has(.rayec-event-layout) > .rayec-event-page__title {
+		max-width: min(var(--wp--style--global--content-size, 680px), 100% - var(--rayec-aside));
+		translate: calc(var(--rayec-aside) / -2) 0;
+	}
+}
+
 .rayec-stick .rayec-details {
 	gap: 14px;
 }
@@ -1091,6 +1131,13 @@
 	font-size: 1.05em;
 	font-weight: 600;
 	line-height: 1.35;
+}
+
+.rayec-fact__sub {
+	margin: 2px 0 0;
+	color: var(--rayec-accent-text);
+	font-size: 0.9em;
+	font-weight: 600;
 }
 
 .rayec-fact__note {
@@ -1848,6 +1895,7 @@
 		width: auto;
 		height: auto;
 		clip-path: none;
+		white-space: normal;
 		font-weight: 700;
 	}
 
@@ -2235,14 +2283,51 @@
 	line-height: 1.6;
 }
 
-.rayec-book__more {
-	margin-top: 4px;
+.rayec-book__course-list > summary {
+	display: grid;
+	gap: 2px;
+	cursor: pointer;
+	list-style: none;
 }
 
-.rayec-book__more summary {
-	cursor: pointer;
+.rayec-book__course-list > summary::-webkit-details-marker {
+	display: none;
+}
+
+.rayec-book__course-list .rayec-book__course-title {
+	margin: 0;
+}
+
+.rayec-book__course-range {
+	color: var(--rayec-muted);
+	font-size: 0.95em;
+}
+
+.rayec-book__course-toggle {
+	margin-top: 4px;
 	color: var(--rayec-accent-text);
 	font-weight: 600;
+	text-decoration: underline;
+	text-underline-offset: 0.15em;
+}
+
+.rayec-book__course-toggle::after {
+	content: "";
+	display: inline-block;
+	width: 0.45em;
+	height: 0.45em;
+	margin-left: 0.5em;
+	border-right: 2px solid currentColor;
+	border-bottom: 2px solid currentColor;
+	transform: translateY(-0.2em) rotate(45deg);
+}
+
+.rayec-book__course-list[open] .rayec-book__course-toggle::after {
+	transform: translateY(0.05em) rotate(-135deg);
+}
+
+.rayec-book__course-list[open] > .rayec-book__dates {
+	margin-top: 10px;
 }
 
 .rayec-notice .rayec-book__dates {
@@ -2375,6 +2460,17 @@
 
 .rayec-book__closed {
 	margin: 0;
+}
+
+/* A line above the button: the waiting list, or that the organiser confirms each booking. */
+.rayec-book__note {
+	margin: 0;
+	padding: 10px 12px;
+	border-left: 3px solid var(--rayec-accent);
+	border-radius: 0 var(--rayec-field-radius, 6px) var(--rayec-field-radius, 6px) 0;
+	background: var(--rayec-soft);
+	font-size: 0.925rem;
+	line-height: 1.5;
 }
 
 /* The names of the others in a booking. */

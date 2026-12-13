@@ -67,7 +67,69 @@ class Map {
 	 * @return string
 	 */
 	private static function name( string $lat, string $lng ): string {
-		return 'map-' . md5( $lat . ',' . $lng . ',' . self::ZOOM . ',' . self::WIDTH . 'x' . self::HEIGHT ) . '.png';
+		// The tile address is part of the name, so changing the provider builds fresh pictures.
+		return 'map-' . md5( $lat . ',' . $lng . ',' . self::ZOOM . ',' . self::WIDTH . 'x' . self::HEIGHT . ',' . self::tile_template() ) . '.png';
+	}
+
+	/**
+	 * The address tiles are fetched from, with {z}, {x} and {y} in it.
+	 *
+	 * OpenStreetMap's own servers are free for light use only, so a busy site,
+	 * or one that already pays a tile provider, can point this elsewhere. An
+	 * address without the three placeholders, or not on https, is ignored.
+	 *
+	 * @return string
+	 */
+	public static function tile_template(): string {
+		$default = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+		/**
+		 * Filters the address map tiles are fetched from.
+		 *
+		 * Use {z}, {x} and {y} for the zoom, column and row, for example
+		 * "https://tiles.example.com/{z}/{x}/{y}.png?key=…". Change the
+		 * attribution to match with the rayec_map_attribution filter.
+		 *
+		 * @param string $template Tile address.
+		 */
+		$template = (string) apply_filters( 'rayec_map_tile_url', $default );
+		if ( 0 !== strpos( $template, 'https://' ) || false === strpos( $template, '{z}' ) || false === strpos( $template, '{x}' ) || false === strpos( $template, '{y}' ) ) {
+			return $default;
+		}
+		return $template;
+	}
+
+	/**
+	 * The credit line shown under a still map, as HTML.
+	 *
+	 * @return string
+	 */
+	public static function attribution(): string {
+		$default = sprintf(
+			/* translators: %s: a link reading "OpenStreetMap contributors". */
+			__( 'Map data from %s.', 'rayetun-events-calendar' ),
+			'<a href="https://www.openstreetmap.org/copyright" rel="noopener">' . esc_html__( 'OpenStreetMap contributors', 'rayetun-events-calendar' ) . '</a>'
+		);
+
+		/**
+		 * Filters the credit line under a still map.
+		 *
+		 * A tile provider other than OpenStreetMap usually asks for its own
+		 * credit as well; links and simple formatting are allowed.
+		 *
+		 * @param string $html Credit line.
+		 */
+		return wp_kses(
+			(string) apply_filters( 'rayec_map_attribution', $default ),
+			array(
+				'a'      => array(
+					'href' => true,
+					'rel'  => true,
+				),
+				'strong' => array(),
+				'em'     => array(),
+			)
+		);
 	}
 
 	/**
@@ -207,10 +269,10 @@ class Map {
 	 */
 	private static function tile( int $x, int $y ) {
 		$response = wp_remote_get(
-			'https://tile.openstreetmap.org/' . self::ZOOM . '/' . $x . '/' . $y . '.png',
+			str_replace( array( '{z}', '{x}', '{y}' ), array( (string) self::ZOOM, (string) $x, (string) $y ), self::tile_template() ),
 			array(
 				'timeout' => 10,
-				// OpenStreetMap asks every program that fetches tiles to name itself.
+				// OpenStreetMap, like most tile providers, asks every program that fetches tiles to name itself.
 				'headers' => array( 'User-Agent' => 'RayEtunEventsCalendar/' . RAYEC_VERSION . ' (WordPress plugin)' ),
 			)
 		);

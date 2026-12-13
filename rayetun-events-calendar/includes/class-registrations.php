@@ -32,9 +32,10 @@ class Registrations {
 	const TABLE = 'rayec_registrations';
 
 	/**
-	 * Every status a registration can have. "pending" and "waitlisted" are
-	 * not set by this plugin; they are here for add-ons that take payment
-	 * first or keep a waiting list.
+	 * Every status a registration can have. "pending" is a booking waiting
+	 * for the organiser to approve it (see Approvals), or for an add-on's
+	 * payment; "waitlisted" is a place on a full date's waiting list (see
+	 * Waitlist).
 	 */
 	const STATUSES = array( 'confirmed', 'pending', 'waitlisted', 'cancelled', 'attended' );
 
@@ -109,6 +110,90 @@ class Registrations {
 	private static array $form = array();
 
 	/**
+	 * Addresses an email could not be sent to during this request, lowercased.
+	 *
+	 * @var array<string, bool>
+	 */
+	private static array $unsent = array();
+
+	/**
+	 * Whether an email to this address failed to send during this request.
+	 *
+	 * False when none was tried: an address already booked, sent its details
+	 * again only every few minutes, gets the usual words so that the form
+	 * tells nobody else anything.
+	 *
+	 * @param string $to Email address.
+	 * @return bool
+	 */
+	public static function mail_failed( string $to ): bool {
+		return isset( self::$unsent[ strtolower( trim( $to ) ) ] );
+	}
+
+	/**
+	 * Note on a return address that the email to this person did not go.
+	 *
+	 * @param string $url Where they are sent back to.
+	 * @param string $to  Their email address.
+	 * @return string
+	 */
+	public static function mail_note( string $url, string $to ): string {
+		return self::mail_failed( $to ) ? add_query_arg( 'rayec_mail', 'failed', $url ) : $url;
+	}
+
+	/**
+	 * The words shown after a booking, a request, a place on the waiting list
+	 * or a cancellation, with the email it promises sent or not.
+	 *
+	 * @param string               $state  What happened: registered, registered_all, waitlist, requested, cancelled or cancelled_all.
+	 * @param array<string, mixed> $event  Event.
+	 * @param string               $title  The heading.
+	 * @param string               $sent   The sentence when the email went.
+	 * @param string               $failed The sentence when it did not.
+	 * @return array{title: string, text: string}
+	 */
+	public static function notice( string $state, array $event, string $title, string $sent, string $failed ): array {
+		$emailed = 'failed' !== Frontend::param( 'rayec_mail' );
+
+		/**
+		 * Filters the words shown after a booking, a request, a place on the
+		 * waiting list or a cancellation.
+		 *
+		 * @param array{title: string, text: string} $notice  The heading and the sentence after it.
+		 * @param string                             $state   registered, registered_all, waitlist, requested, cancelled or cancelled_all.
+		 * @param array<string, mixed>               $event   Event.
+		 * @param bool                               $emailed False when the email to them was tried and did not go.
+		 */
+		$notice = (array) apply_filters(
+			'rayec_booking_notice',
+			array(
+				'title' => $title,
+				'text'  => $emailed ? $sent : $failed,
+			),
+			$state,
+			$event,
+			$emailed
+		);
+
+		return array(
+			'title' => (string) ( $notice['title'] ?? '' ),
+			'text'  => (string) ( $notice['text'] ?? '' ),
+		);
+	}
+
+	/**
+	 * A notice as markup.
+	 *
+	 * @param array{title: string, text: string} $notice Words.
+	 * @param string                             $attrs  Attributes for the box, already escaped.
+	 * @return string
+	 */
+	public static function notice_html( array $notice, string $attrs = '' ): string {
+		$title = '' !== $notice['title'] ? '<strong>' . esc_html( $notice['title'] ) . '</strong> ' : '';
+		return '<div class="rayec-notice rayec-notice--ok"' . $attrs . '><p>' . $title . esc_html( $notice['text'] ) . '</p></div>';
+	}
+
+	/**
 	 * While true, status changes email nobody: the caller sends one email for
 	 * all of them. See quietly().
 	 *
@@ -166,7 +251,7 @@ class Registrations {
 	/**
 	 * Registration settings for a new event.
 	 *
-	 * @return array{enabled: bool, capacity: int, max: int, access: bool, opens: string, close: int, guests: bool, link: string, series: string, reminder: bool}
+	 * @return array{enabled: bool, capacity: int, max: int, access: bool, opens: string, close: int, guests: bool, link: string, series: string, reminder: bool, approve: bool, waitlist: bool, contact: string}
 	 */
 	public static function defaults(): array {
 		return array(
@@ -180,6 +265,9 @@ class Registrations {
 			'link'     => 'booked',
 			'series'   => 'date',
 			'reminder' => true,
+			'approve'  => false,
+			'waitlist' => false,
+			'contact'  => '',
 		);
 	}
 
@@ -187,7 +275,7 @@ class Registrations {
 	 * Registration settings for an event.
 	 *
 	 * @param int $event_id Event ID.
-	 * @return array{enabled: bool, capacity: int, max: int, access: bool, opens: string, close: int, guests: bool, link: string, series: string, reminder: bool}
+	 * @return array{enabled: bool, capacity: int, max: int, access: bool, opens: string, close: int, guests: bool, link: string, series: string, reminder: bool, approve: bool, waitlist: bool, contact: string}
 	 */
 	public static function settings( int $event_id ): array {
 		$remind = get_post_meta( $event_id, '_rayec_rsvp_reminder', true );
@@ -213,6 +301,12 @@ class Registrations {
 			'series'   => Courses::clean_mode( (string) get_post_meta( $event_id, '_rayec_rsvp_series', true ) ),
 			// The day-before reminder is on unless someone switched it off.
 			'reminder' => '' === $remind ? true : (bool) $remind,
+			// The organiser confirms each booking by hand (see Approvals).
+			'approve'  => (bool) get_post_meta( $event_id, '_rayec_rsvp_approve', true ),
+			// A full date takes names for a waiting list (see Waitlist).
+			'waitlist' => (bool) get_post_meta( $event_id, '_rayec_rsvp_waitlist', true ),
+			// Who hears about access requests for this event, when not the site's address.
+			'contact'  => (string) get_post_meta( $event_id, '_rayec_rsvp_contact', true ),
 		);
 	}
 
@@ -256,6 +350,21 @@ class Registrations {
 		}
 		if ( array_key_exists( 'reminder', $raw ) ) {
 			update_post_meta( $event_id, '_rayec_rsvp_reminder', $raw['reminder'] ? 1 : 0 );
+		}
+		if ( array_key_exists( 'approve', $raw ) ) {
+			update_post_meta( $event_id, '_rayec_rsvp_approve', $raw['approve'] ? 1 : 0 );
+		}
+		if ( array_key_exists( 'waitlist', $raw ) ) {
+			update_post_meta( $event_id, '_rayec_rsvp_waitlist', $raw['waitlist'] ? 1 : 0 );
+		}
+		if ( array_key_exists( 'contact', $raw ) ) {
+			$contact = sanitize_email( (string) $raw['contact'] );
+			update_post_meta( $event_id, '_rayec_rsvp_contact', is_email( $contact ) ? $contact : '' );
+		}
+		// More places, or a waiting list just switched on with room to spare:
+		// the first in line move in.
+		if ( array_key_exists( 'capacity', $raw ) || array_key_exists( 'waitlist', $raw ) ) {
+			Waitlist::promote_event( $event_id );
 		}
 	}
 
@@ -507,7 +616,7 @@ class Registrations {
 	 * @param string $name Lock name.
 	 * @return bool Whether the lock was taken within five seconds.
 	 */
-	private static function lock( string $name ): bool {
+	public static function lock( string $name ): bool {
 		global $wpdb;
 
 		$suppress = $wpdb->suppress_errors( true );
@@ -539,7 +648,7 @@ class Registrations {
 	 * @param string $name Lock name.
 	 * @return void
 	 */
-	private static function unlock( string $name ): void {
+	public static function unlock( string $name ): void {
 		global $wpdb;
 
 		$option = 'rayec_lock_' . md5( $name );
@@ -854,7 +963,7 @@ class Registrations {
 					 * @param array<string, mixed> $input  What was submitted.
 					 * @param int                  $left   Places left on the date.
 					 */
-					$status = (string) apply_filters( 'rayec_registration_when_full', '', $event, $input, max( 0, $left ) );
+					$status = (string) apply_filters( 'rayec_registration_when_full', Waitlist::offered( $event ) && empty( $input['data']['course'] ) ? 'waitlisted' : '', $event, $input, max( 0, $left ) );
 					if ( 'waitlisted' !== $status ) {
 						return $left > 0
 							? new WP_Error(
@@ -901,6 +1010,12 @@ class Registrations {
 				if ( ! in_array( $status, array( 'confirmed', 'pending' ), true ) ) {
 					$status = 'confirmed';
 				}
+				// The organiser confirms each booking: it holds its place while it waits.
+				// An add-on that already made it pending (to take payment) keeps its own flow.
+				if ( 'confirmed' === $status && Approvals::required( $event ) ) {
+					$status   = 'pending';
+					$awaiting = true;
+				}
 			}
 
 			$given = (string) ( $input['token'] ?? '' );
@@ -914,6 +1029,9 @@ class Registrations {
 			if ( $by_organiser ) {
 				// Who added the booking by hand, for the record.
 				$extra['added_by'] = get_current_user_id();
+			}
+			if ( ! empty( $awaiting ) ) {
+				$extra['approval'] = 'waiting';
 			}
 			$data = $extra ? wp_json_encode( $extra ) : '';
 
@@ -964,6 +1082,13 @@ class Registrations {
 		} elseif ( ! $quiet && 'confirmed' === $status ) {
 			self::send_confirmation( $id, $token );
 			self::tell_organiser( $id, 'new' );
+		} elseif ( ! $quiet && 'waitlisted' === $status ) {
+			Waitlist::joined( $id, $token );
+		} elseif ( ! $quiet && ! empty( $awaiting ) ) {
+			Approvals::requested( array( $id ), $token );
+		}
+		if ( ! $quiet && ! $by_organiser ) {
+			Access_Contact::tell( array( $id ) );
 		}
 
 		return array(
@@ -1025,8 +1150,9 @@ class Registrations {
 			return $row;
 		}
 		if ( 'cancelled' === $status ) {
-			self::send_cancelled( $id, 'organiser' === $by );
-			if ( 'attendee' === $by ) {
+			self::send_cancelled( $id, 'organiser' === $by, $old );
+			// Leaving the waiting list frees no place, so the organiser need not hear of it.
+			if ( 'attendee' === $by && 'waitlisted' !== $old ) {
 				self::tell_organiser( $id, 'cancelled' );
 			}
 		} elseif ( 'confirmed' === $status && 'cancelled' === $old && 'organiser' === $by ) {
@@ -1177,7 +1303,7 @@ class Registrations {
 		/* translators: %s: web address. */
 		$lines[] = sprintf( __( 'Event page: %s', 'rayetun-events-calendar' ), self::date_url( $event, (string) $row->occurrence_start ) );
 		/* translators: %s: web address. */
-		$lines[] = sprintf( __( 'If your plans change, you can cancel here: %s', 'rayetun-events-calendar' ), self::cancel_url( $row, $event, $token ) );
+		$lines[] = sprintf( __( 'Cancel your place: %s', 'rayetun-events-calendar' ), self::cancel_url( $row, $event, $token ) );
 		$lines   = array_merge( $lines, My_Bookings::email_lines() );
 		$lines[] = '';
 		$lines[] = __( 'A calendar file for this date is attached.', 'rayetun-events-calendar' );
@@ -1216,27 +1342,37 @@ class Registrations {
 	/**
 	 * Tell someone their place has been cancelled.
 	 *
-	 * @param int  $id           Registration ID.
-	 * @param bool $by_organiser Whether the organiser cancelled it.
+	 * @param int    $id           Registration ID.
+	 * @param bool   $by_organiser Whether the organiser cancelled it.
+	 * @param string $was          Its status before, so someone on the waiting list hears it as that.
 	 * @return bool
 	 */
-	public static function send_cancelled( int $id, bool $by_organiser ): bool {
+	public static function send_cancelled( int $id, bool $by_organiser, string $was = '' ): bool {
 		$row   = self::get( $id );
 		$event = $row ? Event::get( (int) $row->event_id ) : null;
 		if ( ! $row || ! $event || ! is_email( $row->email ) ) {
 			return false;
 		}
 
-		$when  = self::when( $event, (string) $row->occurrence_start );
+		$when = self::when( $event, (string) $row->occurrence_start );
+		if ( 'waitlisted' === $was ) {
+			$what = $by_organiser
+				/* translators: 1: event title, 2: date and time. */
+				? sprintf( __( 'The organiser has taken you off the waiting list for %1$s on %2$s.', 'rayetun-events-calendar' ), $event['title'], $when )
+				/* translators: 1: event title, 2: date and time. */
+				: sprintf( __( 'You are off the waiting list for %1$s on %2$s, as you asked.', 'rayetun-events-calendar' ), $event['title'], $when );
+		} else {
+			$what = $by_organiser
+				/* translators: 1: event title, 2: date and time. */
+				? sprintf( __( 'The organiser has cancelled your place at %1$s on %2$s.', 'rayetun-events-calendar' ), $event['title'], $when )
+				/* translators: 1: event title, 2: date and time. */
+				: sprintf( __( 'Your place at %1$s on %2$s has been cancelled, as you asked.', 'rayetun-events-calendar' ), $event['title'], $when );
+		}
 		$lines = array(
 			/* translators: %s: the person's name. */
 			sprintf( __( 'Hello %s,', 'rayetun-events-calendar' ), $row->name ),
 			'',
-			$by_organiser
-				/* translators: 1: event title, 2: date and time. */
-				? sprintf( __( 'The organiser has cancelled your place at %1$s on %2$s.', 'rayetun-events-calendar' ), $event['title'], $when )
-				/* translators: 1: event title, 2: date and time. */
-				: sprintf( __( 'Your place at %1$s on %2$s has been cancelled, as you asked.', 'rayetun-events-calendar' ), $event['title'], $when ),
+			$what,
 			'',
 			/* translators: %s: web address. */
 			sprintf( __( 'Event page: %s', 'rayetun-events-calendar' ), $event['permalink'] ),
@@ -1244,8 +1380,11 @@ class Registrations {
 			wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES ),
 		);
 
-		/* translators: %s: event title. */
-		$subject = sprintf( __( 'Place cancelled: %s', 'rayetun-events-calendar' ), $event['title'] );
+		$subject = 'waitlisted' === $was
+			/* translators: %s: event title. */
+			? sprintf( __( 'Off the waiting list: %s', 'rayetun-events-calendar' ), $event['title'] )
+			/* translators: %s: event title. */
+			: sprintf( __( 'Place cancelled: %s', 'rayetun-events-calendar' ), $event['title'] );
 		return self::mail( (string) $row->email, $subject, $lines );
 	}
 
@@ -1380,10 +1519,22 @@ class Registrations {
 			}
 		}
 
+		// The designed version goes with the text, never instead of it.
+		$text    = (string) $mail['body'];
+		$html    = Email::designed() ? Email::html( (string) $mail['subject'], $text ) : '';
+		$headers = (array) $mail['headers'];
+		if ( '' !== $html ) {
+			$headers[] = 'Content-Type: text/html; charset=UTF-8';
+		}
+
 		$attach = null;
-		if ( '' !== $ics || $extra ) {
+		if ( '' !== $ics || $extra || '' !== $html ) {
 			// Attached from memory, so no temporary file is written to disk.
-			$attach = static function ( $phpmailer ) use ( $ics, $filename, $extra ) {
+			$attach = static function ( $phpmailer ) use ( $ics, $filename, $extra, $html, $text ) {
+				if ( '' !== $html ) {
+					// HTML and plain text together: multipart/alternative.
+					$phpmailer->AltBody = $text; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer's own property.
+				}
 				if ( '' !== $ics ) {
 					$phpmailer->addStringAttachment( $ics, $filename, 'base64', 'text/calendar' );
 				}
@@ -1394,7 +1545,21 @@ class Registrations {
 			add_action( 'phpmailer_init', $attach );
 		}
 
-		$sent = wp_mail( (string) $mail['to'], (string) $mail['subject'], (string) $mail['body'], (array) $mail['headers'] );
+		// Sent in the site's name, not "WordPress", unless something else has named the sender.
+		$from_name = static function ( $name ) {
+			return 'WordPress' === $name ? wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES ) : $name;
+		};
+		add_filter( 'wp_mail_from_name', $from_name );
+
+		Site_Health::sending( 'booking' );
+		$sent = wp_mail( (string) $mail['to'], (string) $mail['subject'], '' !== $html ? $html : $text, $headers );
+		Site_Health::sent( (bool) $sent );
+		if ( ! $sent ) {
+			// Under the address it was meant for, even if a filter sent it elsewhere.
+			self::$unsent[ strtolower( trim( $to ) ) ] = true;
+		}
+
+		remove_filter( 'wp_mail_from_name', $from_name );
 
 		if ( $attach ) {
 			remove_action( 'phpmailer_init', $attach );
@@ -1499,7 +1664,7 @@ class Registrations {
 		$host = isset( $_SERVER['HTTP_HOST'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ) : (string) wp_parse_url( home_url(), PHP_URL_HOST );
 		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '/';
 		$url  = set_url_scheme( 'http://' . $host . $uri );
-		return remove_query_arg( array( 'rayec_registered', 'rayec_cancelled', 'rayec_cancel', 'rayec_key', 'rayec_all', 'rayec_manage', 'rayec_manage_sent', 'rayec_mine_sent', 'rayec_done' ), $url );
+		return remove_query_arg( array( 'rayec_registered', 'rayec_cancelled', 'rayec_cancel', 'rayec_key', 'rayec_all', 'rayec_manage', 'rayec_manage_sent', 'rayec_mine_sent', 'rayec_done', 'rayec_of', 'rayec_mail' ), $url );
 	}
 
 	/**
@@ -1570,12 +1735,15 @@ class Registrations {
 				return;
 			}
 			wp_safe_redirect(
-				add_query_arg(
-					array(
-						'rayec_cancelled' => (string) $event['id'],
-						'rayec_all'       => '1',
+				self::mail_note(
+					add_query_arg(
+						array(
+							'rayec_cancelled' => (string) $event['id'],
+							'rayec_all'       => '1',
+						),
+						(string) $event['permalink']
 					),
-					(string) $event['permalink']
+					(string) $row->email
 				) . '#rayec-register-status-' . (int) $event['id']
 			);
 			exit;
@@ -1585,7 +1753,7 @@ class Registrations {
 			self::$form['cancel_error'] = $result->get_error_message();
 			return;
 		}
-		wp_safe_redirect( add_query_arg( 'rayec_cancelled', (string) $event['id'], self::date_url( $event, (string) $result->occurrence_start ) ) . '#rayec-register-status-' . (int) $event['id'] );
+		wp_safe_redirect( self::mail_note( add_query_arg( 'rayec_cancelled', (string) $event['id'], self::date_url( $event, (string) $result->occurrence_start ) ), (string) $result->email ) . '#rayec-register-status-' . (int) $event['id'] );
 		exit;
 	}
 
@@ -1696,7 +1864,20 @@ class Registrations {
 				 * @param array{id: int, status: string, existing: bool, token: string} $result The registration.
 				 * @param array<string, mixed>                                             $event  Event.
 				 */
-				$url = (string) apply_filters( 'rayec_registration_redirect', $done, $result, $event );
+				// A request or a place on the waiting list is said as such; an address
+				// already booked gets the usual words, so the form tells nobody else anything.
+				if ( ! $result['existing'] && 'waitlisted' === $result['status'] ) {
+					$done = (string) preg_replace( '/#.*$/', '', $done );
+					$done = add_query_arg( 'rayec_state', 'waitlist', $done ) . '#rayec-register-status-' . (int) $event['id'];
+				} elseif ( ! $result['existing'] && 'pending' === $result['status'] && Approvals::required( $event ) ) {
+					$row = self::get( (int) $result['id'] );
+					if ( $row && Approvals::waiting( $row ) ) {
+						$done = (string) preg_replace( '/#.*$/', '', $done );
+						$done = add_query_arg( 'rayec_state', 'requested', $done ) . '#rayec-register-status-' . (int) $event['id'];
+					}
+				}
+				$done = self::mail_note( $done, (string) $values['email'] );
+				$url  = (string) apply_filters( 'rayec_registration_redirect', $done, $result, $event );
 				if ( ! $result['existing'] ) {
 					self::count_booking();
 				}
@@ -1959,7 +2140,7 @@ class Registrations {
 		}
 
 		self::set_status( $id, 'cancelled', 'attendee' );
-		wp_safe_redirect( add_query_arg( 'rayec_done', 'cancelled', self::new_link_url( $event, $key ) ) );
+		wp_safe_redirect( self::mail_note( add_query_arg( 'rayec_done', 'cancelled', self::new_link_url( $event, $key ) ), (string) $row->email ) );
 		exit;
 	}
 
@@ -2030,8 +2211,17 @@ class Registrations {
 
 		$html .= '<h3 class="rayec-manage__title">' . esc_html__( 'Your booking', 'rayetun-events-calendar' ) . '</h3>';
 		if ( 'cancelled' === Frontend::param( 'rayec_done' ) ) {
-			$html .= '<div class="rayec-notice rayec-notice--ok"><p><strong>' . esc_html__( 'That booking has been cancelled.', 'rayetun-events-calendar' ) . '</strong> ' . esc_html__( 'We have emailed you to confirm it.', 'rayetun-events-calendar' ) . '</p></div>';
+			$html .= self::notice_html(
+				self::notice(
+					'cancelled',
+					$event,
+					__( 'That booking has been cancelled.', 'rayetun-events-calendar' ),
+					__( 'We have emailed you to confirm it.', 'rayetun-events-calendar' ),
+					__( 'The email confirming it could not be sent.', 'rayetun-events-calendar' )
+				)
+			);
 		}
+
 		if ( '' !== $error ) {
 			$html .= '<p class="rayec-field__error">' . esc_html( $error ) . '</p>';
 		}
@@ -2209,8 +2399,10 @@ class Registrations {
 		} elseif ( self::closed_for( $event, $times[0] ) ) {
 			$main = __( 'Registration closed for this date', 'rayetun-events-calendar' );
 		} elseif ( $event['rsvp']['capacity'] ) {
-			$places = self::places_text( self::left_on( $event, self::local_start( $event, $times[0] ) ), (int) $event['rsvp']['capacity'] );
-			return array( __( 'Places', 'rayetun-events-calendar' ), '<p class="rayec-fact__main">' . esc_html( $places['text'] ) . '</p>' . self::meter( $places['fill'] ) );
+			$left   = self::left_on( $event, self::local_start( $event, $times[0] ) );
+			$places = self::places_text( $left, (int) $event['rsvp']['capacity'] );
+			$queue  = ! $left && Waitlist::offered( $event ) ? '<p class="rayec-fact__sub">' . esc_html__( 'Waiting list open', 'rayetun-events-calendar' ) . '</p>' : '';
+			return array( __( 'Places', 'rayetun-events-calendar' ), '<p class="rayec-fact__main">' . esc_html( $places['text'] ) . '</p>' . $queue . self::meter( $places['fill'] ) );
 		} else {
 			$main = __( 'Registration open', 'rayetun-events-calendar' );
 		}
@@ -2351,7 +2543,10 @@ class Registrations {
 			return '';
 		}
 		if ( $event['rsvp']['capacity'] && ! self::left_on( $event, self::local_start( $event, $times[0] ) ) ) {
-			return '';
+			if ( ! Waitlist::offered( $event ) || 'all' === Courses::mode( $event ) ) {
+				return '';
+			}
+			return '<a class="' . esc_attr( self::button_class( 'rayec-cta' ) ) . '" href="#rayec-register-' . (int) $event['id'] . '">' . esc_html__( 'Join the waiting list', 'rayetun-events-calendar' ) . '</a> ';
 		}
 		return '<a class="' . esc_attr( self::button_class( 'rayec-cta' ) ) . '" href="#rayec-register-' . (int) $event['id'] . '">' . esc_html( self::go_label( self::upcoming_dates( $event, 12, true ), $event ) ) . '</a> ';
 	}
@@ -2528,7 +2723,7 @@ class Registrations {
 			$message = self::upcoming_dates( $event, 1 )
 				? __( 'Registration has closed for the dates coming up.', 'rayetun-events-calendar' )
 				: __( 'There are no dates to register for at the moment.', 'rayetun-events-calendar' );
-		} elseif ( ! array_filter( $dates, static fn( $date ) => null === $date['left'] || $date['left'] > 0 ) ) {
+		} elseif ( ! array_filter( $dates, static fn( $date ) => null === $date['left'] || $date['left'] > 0 ) && ! ( Waitlist::offered( $event ) && 'all' !== Courses::mode( $event ) ) ) {
 			$message = count( $dates ) > 1 ? __( 'Every date coming up is full.', 'rayetun-events-calendar' ) : __( 'This event is full.', 'rayetun-events-calendar' );
 		} elseif ( 'all' === Courses::mode( $event ) && 0 === Courses::left( Courses::dates( $event ) ) ) {
 			// Booked as a whole: one full date closes the course.
@@ -2774,11 +2969,14 @@ class Registrations {
 				$sent  = (string) ( $values['start'] ?? '' );
 				$html .= self::course_option( $event, 'all' === $sent );
 			}
+			$queue = Waitlist::offered( $event );
 			foreach ( $dates as $date ) {
 				$full   = null !== $date['left'] && $date['left'] < 1;
 				$suffix = '';
 				$data   = ' data-date="' . esc_attr( $date['date'] ) . '" data-time="' . esc_attr( $date['time'] ) . '"';
-				if ( $full ) {
+				if ( $full && $queue ) {
+					$suffix = ' (' . __( 'full, join the waiting list', 'rayetun-events-calendar' ) . ')';
+				} elseif ( $full ) {
 					$suffix = ' (' . __( 'full', 'rayetun-events-calendar' ) . ')';
 				} elseif ( null !== $date['left'] ) {
 					/* translators: %d: places left. */
@@ -2788,7 +2986,7 @@ class Registrations {
 					$places = self::places_text( (int) $date['left'], (int) $event['rsvp']['capacity'] );
 					$data  .= ' data-places="' . esc_attr( $places['text'] ) . '" data-fill="' . (int) $places['fill'] . '"';
 				}
-				$html .= '<option value="' . esc_attr( $date['start'] ) . '"' . $data . selected( $chosen, $date['start'], false ) . disabled( $full, true, false ) . '>' . esc_html( $date['short'] . $suffix ) . '</option>';
+				$html .= '<option value="' . esc_attr( $date['start'] ) . '"' . $data . selected( $chosen, $date['start'], false ) . disabled( $full && ! $queue, true, false ) . '>' . esc_html( $date['short'] . $suffix ) . '</option>';
 			}
 			$html .= '</select></div>';
 		} else {
@@ -2860,6 +3058,20 @@ class Registrations {
 		$html .= '<div class="rayec-hp" aria-hidden="true"><label for="' . esc_attr( self::fid( $event, 'website' ) ) . '">' . esc_html__( 'Leave this empty', 'rayetun-events-calendar' ) . '</label><input type="text" id="' . esc_attr( self::fid( $event, 'website' ) ) . '" name="rayec_rsvp_website" tabindex="-1" autocomplete="off"></div>';
 
 		$label = 'compact' === $layout ? __( 'Confirm my place', 'rayetun-events-calendar' ) : __( 'Register', 'rayetun-events-calendar' );
+		$open  = array_filter( $dates, static fn( $date ) => null === $date['left'] || $date['left'] > 0 );
+		if ( 'all' !== $mode && Waitlist::offered( $event ) && ! $open ) {
+			// Every date on offer is full: this form only joins the waiting list.
+			$label = __( 'Join the waiting list', 'rayetun-events-calendar' );
+			$html .= '<p class="rayec-book__note">' . esc_html__( 'This is full. Join the waiting list and, if a place comes free, it is yours: we book it and email you straight away.', 'rayetun-events-calendar' ) . '</p>';
+		} elseif ( 'all' !== $mode && Waitlist::offered( $event ) && count( $open ) < count( $dates ) ) {
+			$html .= '<p class="rayec-book__note">' . esc_html__( 'Choose a full date to join its waiting list. If a place comes free, it is yours: we book it and email you straight away.', 'rayetun-events-calendar' ) . '</p>';
+		}
+		if ( Approvals::required( $event ) ) {
+			if ( __( 'Join the waiting list', 'rayetun-events-calendar' ) !== $label ) {
+				$label = __( 'Ask for a place', 'rayetun-events-calendar' );
+			}
+			$html .= '<p class="rayec-book__note">' . esc_html__( 'The organiser confirms each booking. Your place is held until they do, and you will get an email either way.', 'rayetun-events-calendar' ) . '</p>';
+		}
 		$html .= '<button type="submit" class="' . esc_attr( self::button_class( 'rayec-book__submit' ) ) . '" data-wp-class--is-busy="context.busy" data-wp-bind--aria-disabled="context.busy">' . esc_html( $label ) . '</button>';
 
 		$policy = get_privacy_policy_url();
@@ -2897,8 +3109,9 @@ class Registrations {
 
 	/**
 	 * The dates a course booking holds, said before the fields, so nobody
-	 * books a course without seeing what they are signing up for. A long
-	 * list shows its first dates and folds the rest away.
+	 * books a course without seeing what they are signing up for. The count
+	 * and the first and last dates are always shown; the full list folds
+	 * away so a long course does not push the form down the page.
 	 *
 	 * @param array<string, mixed>             $event Event.
 	 * @param array<int, array<string, mixed>> $dates The course's dates.
@@ -2906,16 +3119,22 @@ class Registrations {
 	 */
 	private static function course_dates( array $event, array $dates ): string {
 		$count = count( $dates );
-		$first = 6;
-		$items = array_map( static fn( $date ) => '<li>' . esc_html( (string) $date['short'] ) . '</li>', $dates );
+		$items = implode( '', array_map( static fn( $date ) => '<li>' . esc_html( (string) $date['short'] ) . '</li>', $dates ) );
 		$html  = '<div class="rayec-book__course" id="' . esc_attr( self::fid( $event, 'date' ) ) . '" tabindex="-1">';
-		/* translators: %d: number of dates. */
-		$html .= '<p class="rayec-book__course-title">' . esc_html( sprintf( _n( 'This booking is for the %d date below.', 'This booking is for all %d dates below.', $count, 'rayetun-events-calendar' ), $count ) ) . '</p>';
-		$html .= '<ul class="rayec-book__dates">' . implode( '', array_slice( $items, 0, $first ) ) . '</ul>';
-		if ( $count > $first ) {
-			/* translators: %d: number of further dates. */
-			$html .= '<details class="rayec-book__more"><summary>' . esc_html( sprintf( _n( 'Show %d more date', 'Show %d more dates', $count - $first, 'rayetun-events-calendar' ), $count - $first ) ) . '</summary><ul class="rayec-book__dates">' . implode( '', array_slice( $items, $first ) ) . '</ul></details>';
+		if ( $count < 2 ) {
+			/* translators: %d: number of dates. */
+			$html .= '<p class="rayec-book__course-title">' . esc_html( sprintf( _n( 'This booking is for the %d date below.', 'This booking is for all %d dates below.', $count, 'rayetun-events-calendar' ), $count ) ) . '</p>';
+			return $html . '<ul class="rayec-book__dates">' . $items . '</ul></div>';
 		}
+		$first = reset( $dates );
+		$last  = end( $dates );
+		$html .= '<details class="rayec-book__course-list"><summary>';
+		/* translators: %d: number of dates. */
+		$html .= '<span class="rayec-book__course-title">' . esc_html( sprintf( _n( 'This booking is for all %d date', 'This booking is for all %d dates', $count, 'rayetun-events-calendar' ), $count ) ) . '</span>';
+		/* translators: 1: first date, 2: last date. */
+		$html .= '<span class="rayec-book__course-range">' . esc_html( sprintf( __( '%1$s to %2$s', 'rayetun-events-calendar' ), (string) $first['short'], (string) $last['short'] ) ) . '</span>';
+		$html .= '<span class="rayec-book__course-toggle" aria-hidden="true">' . esc_html__( 'See every date', 'rayetun-events-calendar' ) . '</span>';
+		$html .= '</summary><ul class="rayec-book__dates">' . $items . '</ul></details>';
 		return $html . '</div>';
 	}
 
@@ -3000,13 +3219,56 @@ class Registrations {
 	 * @return string
 	 */
 	private static function status_box( array $event ): string {
-		$id  = (int) $event['id'];
-		$all = '1' === Frontend::param( 'rayec_all' );
+		$id    = (int) $event['id'];
+		$all   = '1' === Frontend::param( 'rayec_all' );
+		$attrs = ' id="rayec-register-status-' . $id . '" tabindex="-1"';
+		if ( Frontend::param( 'rayec_registered' ) === (string) $id && 'waitlist' === Frontend::param( 'rayec_state' ) ) {
+			return self::notice_html(
+				self::notice(
+					'waitlist',
+					$event,
+					__( 'You are on the waiting list.', 'rayetun-events-calendar' ),
+					__( 'We have emailed you to say where you are in line. If a place comes free, we will book it for you and send your confirmation.', 'rayetun-events-calendar' ),
+					__( 'The email saying where you are in line could not be sent. If a place comes free, we will book it for you and try to email you again.', 'rayetun-events-calendar' )
+				),
+				$attrs
+			);
+		}
+		if ( Frontend::param( 'rayec_registered' ) === (string) $id && 'requested' === Frontend::param( 'rayec_state' ) ) {
+			return self::notice_html(
+				self::notice(
+					'requested',
+					$event,
+					__( 'Your request has been sent.', 'rayetun-events-calendar' ),
+					__( 'Your place is held while the organiser confirms it. We have emailed you, and will again when they do.', 'rayetun-events-calendar' ),
+					__( 'Your place is held while the organiser confirms it. The email about it could not be sent, but the organiser has your request.', 'rayetun-events-calendar' )
+				),
+				$attrs
+			);
+		}
 		if ( Frontend::param( 'rayec_registered' ) === (string) $id ) {
-			return '<div class="rayec-notice rayec-notice--ok" id="rayec-register-status-' . $id . '" tabindex="-1"><p><strong>' . esc_html( $all ? __( 'You are registered for every date.', 'rayetun-events-calendar' ) : __( 'You are registered.', 'rayetun-events-calendar' ) ) . '</strong> ' . esc_html( $all ? __( 'We have emailed you the details, with every date in one calendar file and a link to cancel if your plans change.', 'rayetun-events-calendar' ) : __( 'We have emailed you the details, with a calendar file and a link to cancel if your plans change.', 'rayetun-events-calendar' ) ) . '</p></div>';
+			return self::notice_html(
+				self::notice(
+					$all ? 'registered_all' : 'registered',
+					$event,
+					$all ? __( 'You are registered for every date.', 'rayetun-events-calendar' ) : __( 'You are registered.', 'rayetun-events-calendar' ),
+					$all ? __( 'We have emailed you the details, with every date in one calendar file and a link to cancel if your plans change.', 'rayetun-events-calendar' ) : __( 'We have emailed you the details, with a calendar file and a link to cancel if your plans change.', 'rayetun-events-calendar' ),
+					__( 'Your place is booked, but the email with the details could not be sent. Note the date and time on this page, and contact the organiser if you need to cancel.', 'rayetun-events-calendar' )
+				),
+				$attrs
+			);
 		}
 		if ( Frontend::param( 'rayec_cancelled' ) === (string) $id ) {
-			return '<div class="rayec-notice rayec-notice--ok" id="rayec-register-status-' . $id . '" tabindex="-1"><p><strong>' . esc_html( $all ? __( 'Your places on every date have been cancelled.', 'rayetun-events-calendar' ) : __( 'Your place has been cancelled.', 'rayetun-events-calendar' ) ) . '</strong> ' . esc_html__( 'Thank you for letting us know.', 'rayetun-events-calendar' ) . '</p></div>';
+			return self::notice_html(
+				self::notice(
+					$all ? 'cancelled_all' : 'cancelled',
+					$event,
+					$all ? __( 'Your places on every date have been cancelled.', 'rayetun-events-calendar' ) : __( 'Your place has been cancelled.', 'rayetun-events-calendar' ),
+					__( 'Thank you for letting us know.', 'rayetun-events-calendar' ),
+					__( 'Thank you for letting us know. The email confirming it could not be sent.', 'rayetun-events-calendar' )
+				),
+				$attrs
+			);
 		}
 
 		$reg = absint( Frontend::param( 'rayec_cancel' ) );
@@ -3498,8 +3760,9 @@ class Registrations {
 			/* translators: %s: date and time. */
 			sprintf( __( 'Your booking is now for: %s', 'rayetun-events-calendar' ), $when ),
 			'',
+			__( 'If the new time does not suit you, you can give up your place.', 'rayetun-events-calendar' ),
 			/* translators: %s: web address. */
-			sprintf( __( 'If the new time does not suit you, you can cancel here: %s', 'rayetun-events-calendar' ), self::cancel_url( $row, $event, $token ) ),
+			sprintf( __( 'Cancel your place: %s', 'rayetun-events-calendar' ), self::cancel_url( $row, $event, $token ) ),
 			'',
 			__( 'An updated calendar file is attached.', 'rayetun-events-calendar' ),
 			'',

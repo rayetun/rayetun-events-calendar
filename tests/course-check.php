@@ -63,6 +63,11 @@ add_filter(
 	10,
 	2
 );
+
+// These checks read the words of each email, so they ask for the plain
+// text alone. The designed version is checked in EmailTest and in
+// approval-waitlist-check.php.
+add_filter( 'rayec_email_html', '__return_empty_string' );
 $to = static function ( string $address ) use ( &$mails ): array {
 	return array_values( array_filter( $mails, static fn( $mail ) => $mail['to'] === $address || ( is_array( $mail['to'] ) && in_array( $address, $mail['to'], true ) ) ) );
 };
@@ -188,7 +193,7 @@ $mine = $to( 'cora.course@example.com' );
 $check( 'one confirmation, not one a date', 1 === count( $mine ), count( $mine ) . ' sent' );
 $body = (string) ( $mine[0]['message'] ?? '' );
 $check( 'it lists every date', 4 === substr_count( $body, "\n- " ) );
-$check( 'with one link to cancel the whole course', 1 === substr_count( $body, 'rayec_all=1' ) && false !== strpos( $body, 'cancel the whole course' ) );
+$check( 'with one link to cancel the whole course', 1 === substr_count( $body, 'rayec_all=1' ) && false !== strpos( $body, 'Cancel the whole course: ' ) );
 $check( 'and says how to give up a single date', false !== strpos( $body, 'Already booked?' ) );
 $check( 'and says a calendar file with every date is attached', false !== strpos( $body, 'A calendar file with every date is attached.' ) );
 $organiser = array_values( array_filter( $mails, static fn( $mail ) => false !== strpos( (string) $mail['subject'], 'New course booking' ) ) );
@@ -314,7 +319,8 @@ $check( 'the link is spent afterwards', is_wp_error( Courses::cancel( $rows[1], 
  */
 echo "\nThe form\n";
 $card = Registrations::render( Event::get( (int) $course['id'] ), null );
-$check( 'a course lists its dates and sends "all"', false !== strpos( $card, 'name="rayec_rsvp_date" value="all"' ) && false !== strpos( $card, 'This booking is for all 4 dates below.' ) );
+$check( 'a course lists its dates and sends "all"', false !== strpos( $card, 'name="rayec_rsvp_date" value="all"' ) && false !== strpos( $card, 'This booking is for all 4 dates' ) );
+$check( 'the dates fold away, with the first and last in the summary', 1 === preg_match( '/<details class="rayec-book__course-list"><summary>.*? to .*?<\/summary><ul class="rayec-book__dates">(.*?)<\/ul><\/details>/s', $card, $m ) && 4 === substr_count( $m[1], '<li>' ) );
 $check( 'and says so above the form', false !== strpos( $card, '4 dates, booked as one course' ) );
 $check( 'the button that leads to it says "Book every date"', false !== strpos( Registrations::cta( Event::get( (int) $course['id'] ), null ) . $card, 'Book every date' ) || '' === Registrations::cta( Event::get( (int) $course['id'] ), null ) );
 $card = Registrations::render( $either, null );

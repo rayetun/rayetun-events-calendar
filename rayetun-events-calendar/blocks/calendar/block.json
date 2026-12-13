@@ -1,0 +1,71 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "rayec/calendar",
+	"title": "Events Calendar",
+	"category": "widgets",
+	"icon": "calendar-alt",
+	"description": "A month, week, day or list calendar of your events.",
+	"keywords": [
+		"events",
+		"calendar",
+		"schedule"
+	],
+	"textdomain": "rayetun-events-calendar",
+	"attributes": {
+		"view": {
+			"type": "string",
+			"default": "",
+			"enum": [
+				"",
+				"month",
+				"week",
+				"day",
+				"list"
+			]
+		},
+		"category": {
+			"type": "integer",
+			"default": 0
+		},
+		"accent": {
+			"type": "string",
+			"default": ""
+		},
+		"corners": {
+			"type": "string",
+			"default": "",
+			"enum": [
+				"",
+				"square",
+				"round"
+			]
+		},
+		"accentText": {
+			"type": "string",
+			"default": ""
+		}
+	},
+	"supports": {
+		"color": {
+			"text": true,
+			"background": true,
+			"link": false
+		},
+		"typography": {
+			"fontSize": true
+		},
+		"spacing": {
+			"margin": true,
+			"padding": true
+		},
+		"align": [
+			"wide",
+			"full"
+		],
+		"html": false,
+		"interactivity": true
+	},
+	"editorScript": "rayec-calendar-block",
+	"editorStyle": "rayec-frontend"
+}

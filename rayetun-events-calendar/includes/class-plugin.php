@@ -45,6 +45,8 @@ class Plugin {
 		Ics::init();
 		Elementor::init();
 		WPBakery::init();
+		Site_Health::init();
+		Waitlist::init();
 
 		Editor::init();
 
@@ -99,6 +101,10 @@ class Plugin {
 			// Email the organiser about each registration; an empty address means the site's.
 			'rsvp_notify'       => true,
 			'rsvp_notify_email' => '',
+			// Who hears about each access request as it comes in; empty sends none of its own.
+			'access_contact'    => '',
+			// "designed": HTML and plain text together; "plain": the text alone.
+			'email_style'       => 'designed',
 			'booking_layout'    => 'card',
 		);
 
@@ -193,6 +199,13 @@ class Plugin {
 		}
 		if ( isset( $input['rsvp_notify_email'] ) ) {
 			$current['rsvp_notify_email'] = sanitize_email( (string) $input['rsvp_notify_email'] );
+		}
+		if ( isset( $input['email_style'] ) ) {
+			$current['email_style'] = 'plain' === $input['email_style'] ? 'plain' : 'designed';
+		}
+		if ( isset( $input['access_contact'] ) ) {
+			$contact                   = sanitize_email( (string) $input['access_contact'] );
+			$current['access_contact'] = is_email( $contact ) ? $contact : '';
 		}
 
 		if ( isset( $input['closed_dates'] ) && is_array( $input['closed_dates'] ) ) {

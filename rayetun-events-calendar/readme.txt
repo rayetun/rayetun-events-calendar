@@ -3,9 +3,9 @@ Contributors:      rayetun
 Donate link:       https://wise.com/pay/me/mdrayhanu2
 Tags:              events, event calendar, event registration, recurring events, ical
 Requires at least: 6.9
-Tested up to:      7.1
+Tested up to:      7.2
 Requires PHP:      8.1
-Stable tag:        1.0.0
+Stable tag:        1.1.0
 License:           GPLv2 or later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -38,7 +38,7 @@ Everything here is free. There is no licence key, and nothing is locked.
 * 🔁 **Repeating events made simple.** Type "every second Tuesday at 7pm" and the dates are worked out for you. A weekly class is one event, however long it runs
 * 🎟️ **Free bookings.** People book with a name and an email address. No account, and no puzzle to solve
 * 📚 **Courses.** People can book every date of a course in one go
-* 📧 **Emails sent for you:** a confirmation, a reminder the day before, and a message if plans change
+* 📧 **Emails sent for you:** a confirmation, a reminder the day before, and a message if plans change, in a clear design with your colour
 * 🚪 **On the day:** a printable list of who is coming, and check-in on your phone
 * ♿ **An accessibility check** on every event before you publish, with a plain fix for each problem
 * 🏛️ **Venues and people:** venues with their access details, organisers, speakers and festival programmes
@@ -52,7 +52,9 @@ Turn on bookings for an event and a booking form appears on its page. Visitors b
 * 🔢 **Set the places for each date.** The calendar shows "3 places left" and "Full" as they go
 * 📚 **Courses.** People can book every date in one go, and they get in only if there is room on every date
 * 🕰️ **Open and close bookings** when you choose
-* 🙌 **Access needs.** People can tell you what they need, such as step-free access or a sign language interpreter. Only you and your team see it
+* 👍 **Approve each booking** if you'd rather choose who comes. People are told you'll confirm, and their place is held while you decide
+* ⏳ **A waiting list** when a date is full. When someone cancels, the first person in line gets the place and an email saying so
+* 🙌 **Access needs.** People can tell you what they need, such as step-free access or a sign language interpreter. Only you and your team see it, and you can send each request straight to the person who arranges it
 * 📧 **A confirmation email** with the event for their calendar and a link to cancel
 * ⏰ **A reminder the day before**, and an email to everyone booked if you cancel the event, postpone it or move it online
 * 🔒 **Online events.** The joining link goes only to the people who booked
@@ -94,14 +96,14 @@ Each event page shows what people need first: when, where, places left, the acce
 
 * 📅 **A full calendar** in month, week, day or list view, with filters for category, venue, organiser and more
 * 🧱 **Smaller pieces for any page:** a mini calendar, upcoming events, a countdown, a booking form and a "My bookings" page
-* ✏️ **Use the editor you already have:** blocks for the WordPress editor, widgets for Elementor, elements for WPBakery, and shortcodes for everything else
+* ✏️ **Use the editor you already have:** blocks for the WordPress editor, widgets and dynamic tags for Elementor, elements for WPBakery, and shortcodes for everything else
 * 🎨 **Your colours.** It follows your theme's colours, or you can pick an accent colour for the whole site. Light, dark and high-contrast looks are built in
 * 📱 **Any theme**, tested in block themes and popular classic themes on phones, tablets and laptops
 
 = 📥 Bring events in, send them out =
 
 * 📆 **Copy events in** from Google Calendar, Outlook, any calendar that shares a link, or a spreadsheet. You see exactly what will happen before anything is added, and a calendar you follow keeps itself up to date
-* 🚚 **Moving from The Events Calendar?** Bring your events, venues and organisers across. Old links keep working, and you can undo the whole move
+* 🚚 **Moving from The Events Calendar?** Bring your events, venues and organisers across, repeating events included. Old links keep working, and you can undo the whole move
 * 📤 **Visitors can add events** to Google Calendar, Outlook or Apple Calendar, or subscribe so new events appear on their own
 * 🔍 **Search engines and social media** get each event's date, place and price, an events sitemap, and a preview picture for sharing
 
@@ -164,6 +166,10 @@ Yes, two ways. Most calendar plugins can save your events as a calendar file (en
 
 Yes, free places, with no account. Switch on **Take registrations** in the event's Bookings tab and set the places per date. People get a confirmation email with a calendar file and a link to cancel, a reminder the day before, and a link to manage their booking at any time. You see everyone in **Who is coming** on the event's People tab, where you can find anyone by name or email, download the list as a spreadsheet, print a door list, and check people in on a phone.
 
+= 📧 What if booking emails don't arrive? =
+
+Go to **Settings**, look at the email preview and press **Send a test email**. WordPress's **Site Health** screen tells you if the plugin's last email failed, and why, and warns you if scheduled tasks such as reminders are running late. Most missing emails come down to the site's mail setup: sending through a proper mail service, with SPF, DKIM and DMARC set up for your domain, keeps them out of spam.
+
 = 💳 Can I sell tickets? =
 
 Not in this plugin: places here are free. Paid tickets are planned for the separate Pro add-on, and nothing in this plugin stops working without it.
@@ -178,7 +184,7 @@ Yes. Every event page has an "Add to Google Calendar" link and a calendar file t
 
 = 🧩 Does it work without the block editor? =
 
-Yes. Every block has a shortcode — `[rayec_calendar]`, `[rayec_mini_calendar]`, `[rayec_upcoming]`, `[rayec_countdown]`, `[rayec_register]` and `[rayec_my_bookings]` — so the Classic Editor, page builders, widget areas and theme templates all work. With Elementor, use the six widgets under **Events Calendar** in the widget panel instead.
+Yes. Every block has a shortcode — `[rayec_calendar]`, `[rayec_mini_calendar]`, `[rayec_upcoming]`, `[rayec_countdown]`, `[rayec_register]` and `[rayec_my_bookings]` — so the Classic Editor, page builders, widget areas and theme templates all work. With Elementor, use the six widgets under **Events Calendar** in the widget panel instead, and the **Event** dynamic tags (date and time, place, status, places left and a link to the booking form) to build your own event page.
 
 = 🎨 Does it work with classic themes? =
 
@@ -194,7 +200,7 @@ By default it takes its text, link and button colours from your theme. In **Sett
 
 = ⚡ Will it slow my site down? =
 
-No. It adds about 6 KB of its own script to a page, less than a small picture, and only on pages that show a calendar, an event or a booking form. On a test site with 10,000 events, a month of the calendar appeared in about a seventh of a second.
+No. It adds about 6 KB of script and 14 KB of styles to a page (compressed, as your server sends them), less than a small picture, and only on pages that show a calendar, an event or a booking form. On a test site with 10,000 events, a month of the calendar appeared in about a seventh of a second.
 
 = 🔑 Is anything locked behind a licence? =
 
@@ -221,6 +227,10 @@ Yes. The whole dashboard runs on a REST API at `/wp-json/rayec/v1/`, and there a
 * `rayec_registration_view` and the JavaScript `rayec.attendeeRowExtra`, `rayec.attendeeBadges` and `rayec.attendeeFilters` — show something of your own with each person in Who is coming, and add your own ways to narrow the list
 * `rayec_registration_status_changed( $id, $status, $old )` and `rayec_registration_arrivals( $id, $here, $before, $places )` — after a booking is confirmed, cancelled or checked in
 * `rayec_send_reminder` and `rayec_reminder_hours` — take over or retime the day-before reminder
+* `rayec_booking_notice( $notice, $state, $event, $emailed )` — change the words shown after a booking, a request, a place on the waiting list or a cancellation
+* `rayec_waitlist_promote( $allow, $registration, $event )` — hold the waiting list instead of moving the next person in
+* `rayec_email_html( $html, $subject, $text )` — change or replace the designed email
+* `rayec_map_tile_url` and `rayec_map_attribution` — draw still maps from another tile server
 
 Connection points are documented in `includes/class-extensions.php`. The plugin contains no locked code: nothing is disabled waiting for a licence key.
 
@@ -242,7 +252,7 @@ This plugin contacts two kinds of outside service, and only when someone on your
 
 **Address lookup (people who manage venues).** When someone presses "Find from the address" while editing a venue, their browser sends that venue's address to Nominatim (nominatim.openstreetmap.org), the OpenStreetMap search service, to find its latitude and longitude. Nothing is sent unless that button is pressed.
 
-**Venue map (visitors).** On an event page the map is not loaded with the page. In the default "ask first" mode it is loaded from openstreetmap.org only after the visitor presses "Show map", at which point the visitor's browser contacts OpenStreetMap, which receives their IP address and the map area requested. In "still picture" mode your own server fetches the map tiles once, stitches them into an image and serves it from your site, so the visitor's browser never contacts OpenStreetMap at all. In "no map" mode nothing is requested.
+**Venue map (visitors).** On an event page the map is not loaded with the page. In the default "ask first" mode it is loaded from openstreetmap.org only after the visitor presses "Show map", at which point the visitor's browser contacts OpenStreetMap, which receives their IP address and the map area requested. In "still picture" mode your own server fetches the map tiles once, stitches them into an image and serves it from your site, so the visitor's browser never contacts OpenStreetMap at all. In "no map" mode nothing is requested. A developer can point the still pictures at another tile provider with the `rayec_map_tile_url` filter (and change the credit line with `rayec_map_attribution`); the tiles then come from that provider, under its own terms, instead of OpenStreetMap.
 
 **Directions (visitors).** Under "Getting there" on an event page, the Walk, Cycle, Public transport and Drive buttons are ordinary links, and nothing is requested when the page loads. When a visitor presses one, their browser opens the directions service chosen in Settings, with the venue's address or coordinates as the destination: Google Maps by default ([terms](https://policies.google.com/terms), [privacy policy](https://policies.google.com/privacy)), Apple Maps ([privacy policy](https://www.apple.com/legal/privacy/)) or OpenStreetMap. That service receives what any visit to it carries, such as the visitor's IP address.
 
@@ -262,6 +272,28 @@ The address lookup and the maps are provided by the OpenStreetMap Foundation: [t
 10. Importing from another calendar or a spreadsheet, with a plan to read before anything is added.
 
 == Changelog ==
+
+= 1.1.0 =
+* 👍 **Approve each booking** — a switch per event. Bookings wait for you, hold their place, and the person is told you'll confirm. Approve or decline in Who is coming, and they are emailed either way.
+* ⏳ **Waiting list** — a switch per event. When a date is full, people can join the list and are told where they are in line. When a place frees, the first person who fits is booked in and emailed. Give someone a place by hand, or take them off the list.
+* 🙌 **Access contact** — an address, for the site or one event, that gets each access request as it comes in.
+* 📧 **Designed emails** — every email now comes as a clear design in your accent colour with a plain-text copy, readable with a screen reader and in dark mode. Preview each email and send a test from Settings, or switch back to plain text.
+* 🩺 **Site Health** — tells you when a booking email failed and why, when the From address isn't on your domain, and when reminders or other scheduled tasks are running late. The dashboard shows the same warnings.
+* 🧱 **Blocks described in `block.json`**, so all six blocks are listed and load the standard way.
+* 🧩 **Elementor dynamic tags** — the next date and time, the place, the status, places left and a link to the booking form, for building your own event page.
+* 🗺️ **Map tile filters** — `rayec_map_tile_url` and `rayec_map_attribution` let a site draw still maps from its own or a commercial tile server.
+* 🔁 **Repeating events from The Events Calendar** — the move now brings a repeating event across as one repeating event, with the dates removed over there still removed. It reads the dates each event has, checks the repeat it finds gives back exactly those dates, and says so in the plan; dates that follow no single repeat come across as their first date, with a note.
+* 🔧 **Fixed:** the move from The Events Calendar now sees every one of its events while that plugin is active, including one with no date, which it lists as skipped.
+* 🔧 **Fixed:** in the dark dashboard theme, tick-box and switch labels and field headings no longer show in black on WordPress 7.
+* 🔧 **Fixed:** the scheduler now understands every sentence the plugin shows as an example, including "every second Tuesday at 7pm", "every other Tuesday" and "weekdays at 9am until 20 December".
+* 🔧 **Fixed:** block themes no longer print an empty "Written by" line on event pages; events have a page template of their own that the Site Editor can still change.
+* 🔧 **Fixed:** on an event page in a block theme, when the booking box sits beside the description, the picture and title now line up with it instead of staying centred.
+* 📚 **Shorter course booking forms** — the dates of a course are folded into "This booking is for all 6 dates", with the first and last date and a link to see every date.
+* 🔧 **Fixed:** the day-before reminder switch in the event drawer is now saved.
+* 🔧 **Fixed:** after booking, cancelling or joining a waiting list, people are told when their email could not be sent, instead of always reading "We have emailed you". The dashboard says the same to you.
+* 🔧 **Fixed:** long dates in the month calendar wrap on phones instead of running off the side.
+* 🔧 **Fixed:** emails now come from your site's name rather than "WordPress".
+* ✅ **Checks on every change** — PHP lint, the WordPress coding standard, the unit tests and the build now run on GitHub for every push.
 
 = 1.0.0 =
 * 🎉 **First release.**
@@ -289,7 +321,7 @@ The address lookup and the maps are provided by the OpenStreetMap Foundation: [t
 * 🔍 **SEO** — `Event` structured data, an events sitemap, Open Graph and Twitter tags, and a sharing card drawn for events with no picture.
 * 🗺️ **Privacy-friendly venue maps** — ask the visitor first, a still image built on your own server, or written directions only.
 * 🖥️ **Dashboard** — home screen, a planner with month, week-by-hour and by-room boards with drag, resize and Undo, an events table with bulk actions, saved views and a Booked column, an event drawer in tabs, a command palette, and a setup guide.
-* ⚡ **Performance** — about 6 KB of front-end script, no jQuery, and a month view in about 140 ms on a site holding 10,000 events and 216,528 dates.
+* ⚡ **Performance** — about 6 KB of front-end script and 14 KB of styles (compressed), no jQuery, and a month view in about 140 ms on a site holding 10,000 events and 216,528 dates.
 * 👩‍💻 **REST API and hooks** at `/wp-json/rayec/v1/`, with extension points documented in the source.
 
 == Credits ==

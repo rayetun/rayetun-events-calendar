@@ -1,0 +1,75 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "rayec/register",
+	"title": "Event registration",
+	"category": "widgets",
+	"icon": "groups",
+	"description": "The registration form for one event, on any page.",
+	"keywords": [
+		"events",
+		"calendar"
+	],
+	"textdomain": "rayetun-events-calendar",
+	"attributes": {
+		"eventId": {
+			"type": "integer",
+			"default": 0
+		},
+		"layout": {
+			"type": "string",
+			"default": ""
+		},
+		"showEvent": {
+			"type": "boolean",
+			"default": true
+		},
+		"hints": {
+			"type": "boolean",
+			"default": true
+		},
+		"align": {
+			"type": "string",
+			"default": ""
+		},
+		"accent": {
+			"type": "string",
+			"default": ""
+		},
+		"corners": {
+			"type": "string",
+			"default": "",
+			"enum": [
+				"",
+				"square",
+				"round"
+			]
+		},
+		"accentText": {
+			"type": "string",
+			"default": ""
+		}
+	},
+	"supports": {
+		"color": {
+			"text": true,
+			"background": true,
+			"link": false
+		},
+		"typography": {
+			"fontSize": true
+		},
+		"spacing": {
+			"margin": true,
+			"padding": true
+		},
+		"html": false,
+		"align": [
+			"wide",
+			"full"
+		],
+		"interactivity": true
+	},
+	"editorScript": "rayec-calendar-block",
+	"editorStyle": "rayec-frontend"
+}

@@ -288,6 +288,43 @@ function Checklist( { data } ) {
 	);
 }
 
+/*
+ * Email that is not going out, or scheduled tasks that are not running, break
+ * bookings without anything on screen saying so. Site Health has the detail;
+ * this says it where the organiser looks every day.
+ */
+function HealthPanel( { warnings } ) {
+	if ( ! warnings || ! warnings.length ) {
+		return null;
+	}
+	return (
+		<Panel
+			className="rayec-health"
+			title={ __( 'Needs your attention', 'rayetun-events-calendar' ) }
+			icon="alert"
+		>
+			<ul className="rayec-health__list">
+				{ warnings.map( ( warning ) => (
+					<li key={ warning.id }>
+						<strong className="rayec-health__title">
+							{ warning.title }
+						</strong>
+						<span className="rayec-health__text">
+							{ warning.text }
+						</span>
+					</li>
+				) ) }
+			</ul>
+			<a className="rayec-health__more" href={ config.siteHealthUrl }>
+				{ __(
+					'See what to do in Site Health',
+					'rayetun-events-calendar'
+				) }
+			</a>
+		</Panel>
+	);
+}
+
 export default function Home() {
 	const { openEvent } = useApp();
 	const { data, loading, error } = useLoad( '/dashboard' );
@@ -493,6 +530,7 @@ export default function Home() {
 				</div>
 
 				<div className="rayec-cols__side">
+					<HealthPanel warnings={ data.health } />
 					<Checklist data={ data } />
 					<GuardPanel a11y={ data.a11y } />
 				</div>

@@ -19,6 +19,7 @@ wp_clear_scheduled_hook( 'rayec_send_reminders_more' );
 // Emails still waiting to go: the plugin that would send them is leaving.
 wp_unschedule_hook( 'rayec_tell_registrants' );
 wp_unschedule_hook( 'rayec_send_message' );
+wp_unschedule_hook( 'rayec_waitlist_retry' );
 delete_option( 'rayec_message_queue' );
 delete_transient( 'rayec_calendar_page' );
 
@@ -79,3 +80,4 @@ delete_option( 'rayec_db_version' );
 delete_option( 'rayec_flush_rewrite' );
 delete_option( 'rayec_feeds' );
 delete_option( 'rayec_migration' );
+delete_option( 'rayec_mail_log' );

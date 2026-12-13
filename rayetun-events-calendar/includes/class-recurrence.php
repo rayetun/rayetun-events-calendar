@@ -404,6 +404,152 @@ class Recurrence {
 	}
 
 	/**
+	 * Work out the repeat that gives exactly these dates.
+	 *
+	 * Another calendar may hand over the dates of a series rather than its
+	 * rule. This tries the shapes a person would have picked (every year,
+	 * every month on a day or a weekday, every week on some days, every few
+	 * days) and keeps one only when expanding it gives back every date. Any
+	 * date the rule adds on top comes back as a skipped date, and a rule that
+	 * would need too many of those is not offered: the dates did not follow it.
+	 *
+	 * @param DateTimeImmutable[] $dates Starts, all in the event's time zone.
+	 * @return array{rrule: string, exdates: array<int, string>}|null
+	 */
+	public static function from_dates( array $dates ): ?array {
+		$by_key = array();
+		foreach ( $dates as $date ) {
+			$by_key[ $date->format( 'Y-m-d H:i' ) ] = $date;
+		}
+		ksort( $by_key );
+		$dates = array_values( $by_key );
+		if ( count( $dates ) < 2 || count( $dates ) > 1000 ) {
+			return null;
+		}
+
+		// One rule gives one time of day; dates at different times follow no rule of ours.
+		$first = $dates[0];
+		foreach ( $dates as $date ) {
+			if ( $date->format( 'H:i' ) !== $first->format( 'H:i' ) ) {
+				return null;
+			}
+		}
+
+		$day_zero  = self::day_number( $first );
+		$week_zero = $day_zero - ( (int) $first->format( 'N' ) - 1 );
+		$gaps      = array(
+			'days'   => 0,
+			'weeks'  => 0,
+			'months' => 0,
+			'years'  => 0,
+		);
+		$weekdays  = array();
+		$monthdays = array();
+		$nths      = array();
+		$lasts     = array();
+		$yeardays  = array();
+
+		foreach ( $dates as $date ) {
+			$day  = self::day_number( $date );
+			$week = $day - ( (int) $date->format( 'N' ) - 1 );
+
+			$gaps['days']   = self::gcd( $gaps['days'], $day - $day_zero );
+			$gaps['weeks']  = self::gcd( $gaps['weeks'], intdiv( $week - $week_zero, 7 ) );
+			$gaps['months'] = self::gcd( $gaps['months'], ( (int) $date->format( 'Y' ) * 12 + (int) $date->format( 'n' ) ) - ( (int) $first->format( 'Y' ) * 12 + (int) $first->format( 'n' ) ) );
+			$gaps['years']  = self::gcd( $gaps['years'], (int) $date->format( 'Y' ) - (int) $first->format( 'Y' ) );
+
+			$weekday                                 = self::DAYS[ (int) $date->format( 'N' ) - 1 ];
+			$weekdays[ $weekday ]                    = true;
+			$monthdays[ (int) $date->format( 'j' ) ] = true;
+			$nths[ intdiv( (int) $date->format( 'j' ) - 1, 7 ) + 1 ]                      = true;
+			$lasts[ (int) $date->format( 'j' ) + 7 > (int) $date->format( 't' ) ? 1 : 0 ] = true;
+			$yeardays[ $date->format( 'm-d' ) ] = true;
+		}
+
+		$shape = static function ( string $freq, int $every, string $by = '' ): string {
+			return 'FREQ=' . $freq . ( $every > 1 ? ';INTERVAL=' . $every : '' ) . $by;
+		};
+
+		// Tried in this order, so that of two equally good rules the plainer one wins.
+		$shapes = array();
+		if ( 1 === count( $yeardays ) ) {
+			$shapes[] = $shape( 'YEARLY', max( 1, $gaps['years'] ) );
+		}
+		if ( 1 === count( $monthdays ) ) {
+			$shapes[] = $shape( 'MONTHLY', max( 1, $gaps['months'] ), ';BYMONTHDAY=' . array_key_first( $monthdays ) );
+		}
+		if ( 1 === count( $weekdays ) ) {
+			$weekday = (string) array_key_first( $weekdays );
+			if ( 1 === count( $nths ) && array_key_first( $nths ) <= 4 ) {
+				$shapes[] = $shape( 'MONTHLY', max( 1, $gaps['months'] ), ';BYDAY=' . array_key_first( $nths ) . $weekday );
+			}
+			if ( array( 1 => true ) === $lasts ) {
+				$shapes[] = $shape( 'MONTHLY', max( 1, $gaps['months'] ), ';BYDAY=-1' . $weekday );
+			}
+		}
+		$weekly = $shape( 'WEEKLY', max( 1, $gaps['weeks'] ), ';BYDAY=' . implode( ',', array_values( array_intersect( self::DAYS, array_keys( $weekdays ) ) ) ) );
+		$daily  = $shape( 'DAILY', max( 1, $gaps['days'] ) );
+		// "Every day" reads plainer than "Tuesday to Friday" for four days in a row,
+		// but "every 7 days" is just "every week on Tuesday" said badly.
+		array_push( $shapes, ...( 0 === $gaps['days'] % 7 ? array( $weekly, $daily ) : array( $daily, $weekly ) ) );
+
+		$until = end( $dates )->format( 'Ymd' );
+		$best  = null;
+		foreach ( $shapes as $candidate ) {
+			$rrule = self::with_until( $candidate, $until );
+			$made  = array();
+			foreach ( self::expand( $first, $rrule, null, 1000 ) as $date ) {
+				$made[ $date->format( 'Y-m-d H:i' ) ] = true;
+			}
+			if ( array_diff_key( $by_key, $made ) ) {
+				continue;
+			}
+
+			$skipped = array_map(
+				static fn( $key ) => substr( (string) $key, 0, 10 ),
+				array_keys( array_diff_key( $made, $by_key ) )
+			);
+			if ( count( $skipped ) > intdiv( count( $dates ), 3 ) ) {
+				continue;
+			}
+			if ( null === $best || count( $skipped ) < count( $best['exdates'] ) ) {
+				$best = array(
+					'rrule'   => $rrule,
+					'exdates' => array_values( $skipped ),
+				);
+			}
+		}
+
+		return $best;
+	}
+
+	/**
+	 * Days since 1970 for a date's calendar day, whatever its time zone.
+	 *
+	 * @param DateTimeImmutable $date Date.
+	 * @return int
+	 */
+	private static function day_number( DateTimeImmutable $date ): int {
+		return intdiv( (int) gmmktime( 0, 0, 0, (int) $date->format( 'n' ), (int) $date->format( 'j' ), (int) $date->format( 'Y' ) ), 86400 );
+	}
+
+	/**
+	 * Greatest common divisor.
+	 *
+	 * @param int $a First.
+	 * @param int $b Second.
+	 * @return int
+	 */
+	private static function gcd( int $a, int $b ): int {
+		$a = abs( $a );
+		$b = abs( $b );
+		while ( 0 !== $b ) {
+			list( $a, $b ) = array( $b, $a % $b );
+		}
+		return $a;
+	}
+
+	/**
 	 * Describe a rule in plain language.
 	 *
 	 * @param string            $rrule RRULE.

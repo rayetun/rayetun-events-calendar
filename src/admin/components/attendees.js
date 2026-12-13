@@ -49,6 +49,16 @@ const rowStatus = ( row ) => {
 			row.places
 		);
 	}
+	if ( row.waiting ) {
+		return __( 'To approve', 'rayetun-events-calendar' );
+	}
+	if ( row.status === 'waitlisted' && row.line ) {
+		return sprintf(
+			/* translators: %d: place in the queue, such as 2. */
+			__( 'Waiting list, %d in line', 'rayetun-events-calendar' ),
+			row.line
+		);
+	}
 	return statusLabel( row.status );
 };
 
@@ -426,6 +436,11 @@ export default function Attendees( { eventId, initial, onCount, onData } ) {
 				test: ( row ) => row.status === 'attended',
 			},
 			{
+				key: 'approve',
+				label: __( 'To approve', 'rayetun-events-calendar' ),
+				test: ( row ) => !! row.waiting,
+			},
+			{
 				key: 'waiting',
 				label: __( 'Waiting list', 'rayetun-events-calendar' ),
 				test: ( row ) => row.status === 'waitlisted',
@@ -442,33 +457,96 @@ export default function Attendees( { eventId, initial, onCount, onData } ) {
 			},
 		],
 		eventId
-	).filter(
-		( item ) => item && item.key && typeof item.test === 'function'
-	);
+	).filter( ( item ) => item && item.key && typeof item.test === 'function' );
 
 	const change = ( row, status ) => {
 		setBusy( row.id );
+		// What to say afterwards: [ when they were emailed, when they were not ].
+		const said = {
+			approve: [
+				/* translators: %s: person's name. */
+				__(
+					'%s’s booking approved. They have been emailed their confirmation.',
+					'rayetun-events-calendar'
+				),
+				/* translators: %s: person's name. */
+				__(
+					'%s’s booking approved. No email could be sent to them.',
+					'rayetun-events-calendar'
+				),
+			],
+			decline: [
+				/* translators: %s: person's name. */
+				__(
+					'%s’s booking declined. They have been emailed.',
+					'rayetun-events-calendar'
+				),
+				/* translators: %s: person's name. */
+				__(
+					'%s’s booking declined. No email could be sent to them.',
+					'rayetun-events-calendar'
+				),
+			],
+			give: [
+				/* translators: %s: person's name. */
+				__(
+					'%s has a place now. They have been emailed their confirmation.',
+					'rayetun-events-calendar'
+				),
+				/* translators: %s: person's name. */
+				__(
+					'%s has a place now. No email could be sent to them.',
+					'rayetun-events-calendar'
+				),
+			],
+			leave: [
+				/* translators: %s: person's name. */
+				__(
+					'%s is off the waiting list. They have been emailed.',
+					'rayetun-events-calendar'
+				),
+				/* translators: %s: person's name. */
+				__(
+					'%s is off the waiting list. No email could be sent to them.',
+					'rayetun-events-calendar'
+				),
+			],
+			cancel: [
+				/* translators: %s: person's name. */
+				__(
+					'%s’s place cancelled. They have been emailed.',
+					'rayetun-events-calendar'
+				),
+				/* translators: %s: person's name. */
+				__(
+					'%s’s place cancelled. No email could be sent to them.',
+					'rayetun-events-calendar'
+				),
+			],
+			restore: [
+				/* translators: %s: person's name. */
+				__(
+					'%s’s place restored. They have been emailed.',
+					'rayetun-events-calendar'
+				),
+				/* translators: %s: person's name. */
+				__(
+					'%s’s place restored. No email could be sent to them.',
+					'rayetun-events-calendar'
+				),
+			],
+		};
+		let kind = status === 'cancelled' ? 'cancel' : 'restore';
+		if ( row.waiting ) {
+			kind = status === 'confirmed' ? 'approve' : 'decline';
+		} else if ( row.status === 'waitlisted' ) {
+			kind = status === 'confirmed' ? 'give' : 'leave';
+		}
 		api.post( `/registrations/${ row.id }`, { status } )
-			.then( () => {
-				notify(
-					status === 'cancelled'
-						? sprintf(
-								/* translators: %s: person's name. */
-								__(
-									'%s’s place cancelled. They have been emailed.',
-									'rayetun-events-calendar'
-								),
-								row.name
-						  )
-						: sprintf(
-								/* translators: %s: person's name. */
-								__(
-									'%s’s place restored. They have been emailed.',
-									'rayetun-events-calendar'
-								),
-								row.name
-						  )
-				);
+			.then( ( saved ) => {
+				// Someone added without an address, or a send that failed, was not emailed.
+				const emailed = !! row.email && ! saved?.mail_failed;
+				notify( sprintf( said[ kind ][ emailed ? 0 : 1 ], row.name ) );
 				return load();
 			} )
 			.catch( ( e ) => setError( e.message ) )
@@ -540,8 +618,9 @@ export default function Attendees( { eventId, initial, onCount, onData } ) {
 	const past = data.dates.filter(
 		( date ) => ! date.upcoming && byDate[ date.start ]
 	);
+	// Places held: a waiting list holds none, so it is not counted.
 	const total = data.registrations
-		.filter( ( row ) => row.status !== 'cancelled' )
+		.filter( ( row ) => HOLDING.includes( row.status ) )
 		.reduce( ( sum, row ) => sum + row.places, 0 );
 	const reachable = peopleToWrite( data ).all;
 	const holding = HOLDING;
@@ -689,10 +768,9 @@ export default function Attendees( { eventId, initial, onCount, onData } ) {
 						<span
 							className={ `rayec-badge${
 								cancelled ? ' rayec-badge--muted' : ''
-							}` }
+							}${ row.waiting ? ' rayec-badge--warn' : '' }` }
 						>
-							{ ( arrived && row.arrived ) ||
-								statusLabel( row.status ) }
+							{ ( arrived && row.arrived ) || rowStatus( row ) }
 						</span>
 						{ ( Array.isArray( badges ) ? badges : [] ).map(
 							( badge ) => (
@@ -773,7 +851,10 @@ export default function Attendees( { eventId, initial, onCount, onData } ) {
 					{ extra.map( ( column ) => {
 						const value = column.value( row );
 						return value ? (
-							<p key={ column.key } className="rayec-attendee__note">
+							<p
+								key={ column.key }
+								className="rayec-attendee__note"
+							>
 								<strong>{ column.label }:</strong> { value }
 							</p>
 						) : null;
@@ -792,25 +873,37 @@ export default function Attendees( { eventId, initial, onCount, onData } ) {
 							badges: true,
 						} )
 					}
-					{ ! arrived && (
+					{ ( row.waiting || row.status === 'waitlisted' ) && (
 						<div className="rayec-attendee__actions">
+							<Button
+								variant="secondary"
+								size="compact"
+								isBusy={ busy === row.id }
+								disabled={ !! busy }
+								onClick={ () => change( row, 'confirmed' ) }
+							>
+								{ row.waiting
+									? __( 'Approve', 'rayetun-events-calendar' )
+									: __(
+											'Give a place',
+											'rayetun-events-calendar'
+									  ) }
+								<span className="screen-reader-text">
+									{ ' ' }
+									{ row.name }
+								</span>
+							</Button>
 							<Button
 								variant="tertiary"
 								size="compact"
-								isDestructive={ ! cancelled }
-								isBusy={ busy === row.id }
+								isDestructive
 								disabled={ !! busy }
-								onClick={ () =>
-									change(
-										row,
-										cancelled ? 'confirmed' : 'cancelled'
-									)
-								}
+								onClick={ () => change( row, 'cancelled' ) }
 							>
-								{ cancelled
-									? __( 'Restore', 'rayetun-events-calendar' )
+								{ row.waiting
+									? __( 'Decline', 'rayetun-events-calendar' )
 									: __(
-											'Cancel place',
+											'Take off the list',
 											'rayetun-events-calendar'
 									  ) }
 								<span className="screen-reader-text">
@@ -820,6 +913,41 @@ export default function Attendees( { eventId, initial, onCount, onData } ) {
 							</Button>
 						</div>
 					) }
+					{ ! arrived &&
+						! row.waiting &&
+						row.status !== 'waitlisted' && (
+							<div className="rayec-attendee__actions">
+								<Button
+									variant="tertiary"
+									size="compact"
+									isDestructive={ ! cancelled }
+									isBusy={ busy === row.id }
+									disabled={ !! busy }
+									onClick={ () =>
+										change(
+											row,
+											cancelled
+												? 'confirmed'
+												: 'cancelled'
+										)
+									}
+								>
+									{ cancelled
+										? __(
+												'Restore',
+												'rayetun-events-calendar'
+										  )
+										: __(
+												'Cancel place',
+												'rayetun-events-calendar'
+										  ) }
+									<span className="screen-reader-text">
+										{ ' ' }
+										{ row.name }
+									</span>
+								</Button>
+							</div>
+						) }
 				</div>
 			</li>
 		);
@@ -948,7 +1076,10 @@ export default function Attendees( { eventId, initial, onCount, onData } ) {
 						ref={ searchRef }
 						__nextHasNoMarginBottom
 						className="rayec-attendees__search"
-						label={ __( 'Find a person', 'rayetun-events-calendar' ) }
+						label={ __(
+							'Find a person',
+							'rayetun-events-calendar'
+						) }
 						placeholder={ __(
 							'Find by name or email',
 							'rayetun-events-calendar'
@@ -966,7 +1097,9 @@ export default function Attendees( { eventId, initial, onCount, onData } ) {
 								key={ item.key }
 								className="rayec-chip"
 								size="compact"
-								isPressed={ !! active && active.key === item.key }
+								isPressed={
+									!! active && active.key === item.key
+								}
 								onClick={ () => narrow( { filter: item.key } ) }
 							>
 								{ item.label }
@@ -1190,7 +1323,10 @@ export default function Attendees( { eventId, initial, onCount, onData } ) {
 									{ ' ' }
 									{ sprintf(
 										/* translators: %s: date. */
-										__( 'for %s', 'rayetun-events-calendar' ),
+										__(
+											'for %s',
+											'rayetun-events-calendar'
+										),
 										date.label
 									) }
 								</span>

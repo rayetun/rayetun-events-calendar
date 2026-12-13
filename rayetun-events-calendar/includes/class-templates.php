@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * The event archive template.
+ * The event archive and single event templates.
  */
 class Templates {
 
@@ -33,6 +33,20 @@ class Templates {
 		add_action( 'init', array( __CLASS__, 'register' ), 12 );
 		add_filter( 'archive_template', array( __CLASS__, 'classic_template' ) );
 		add_filter( 'get_the_archive_title_prefix', array( __CLASS__, 'archive_title_prefix' ) );
+		// Astra prints "By <author> / <date published>" over every single post,
+		// and on an event the date published reads like the date of the event.
+		add_filter( 'astra_single_post_meta', array( __CLASS__, 'no_post_meta' ) );
+	}
+
+	/**
+	 * No author and publishing date over an event, where they mean nothing
+	 * to a visitor and the date could be taken for the event's own.
+	 *
+	 * @param string $html The theme's line of post details.
+	 * @return string
+	 */
+	public static function no_post_meta( $html ) {
+		return is_singular( Post_Types::EVENT ) ? '' : $html;
 	}
 
 	/**
@@ -56,6 +70,39 @@ class Templates {
 				'content'     => self::content(),
 			)
 		);
+
+		// A theme's single post template prints the author and the post's
+		// categories ("Written by … in …"), which an event has neither of, so
+		// the line came out empty. Events get a template of their own, which
+		// a theme's own single-event template, or one edited in the Site
+		// Editor, still replaces.
+		register_block_template(
+			'rayetun-events-calendar//single-' . Post_Types::EVENT,
+			array(
+				'title'       => __( 'Single event', 'rayetun-events-calendar' ),
+				'description' => __( 'The page for one event: its picture, its name, then the event details. Edit it here to change what sits around the details.', 'rayetun-events-calendar' ),
+				'post_types'  => array( Post_Types::EVENT ),
+				'content'     => self::single_content(),
+			)
+		);
+	}
+
+	/**
+	 * The block markup for one event.
+	 *
+	 * @return string
+	 */
+	private static function single_content(): string {
+		// The classes let the page line its picture and title up with the
+		// description when the booking box sits beside it (frontend.css,
+		// "Event page side column").
+		return '<!-- wp:template-part {"slug":"header","tagName":"header"} /-->'
+			. '<!-- wp:group {"tagName":"main","className":"rayec-event-page","layout":{"type":"constrained"}} --><main class="wp-block-group rayec-event-page">'
+			. '<!-- wp:post-featured-image {"align":"wide","className":"rayec-event-page__image"} /-->'
+			. '<!-- wp:post-title {"level":1,"className":"rayec-event-page__title"} /-->'
+			. '<!-- wp:post-content {"align":"full","layout":{"type":"constrained"}} /-->'
+			. '</main><!-- /wp:group -->'
+			. '<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->';
 	}
 
 	/**

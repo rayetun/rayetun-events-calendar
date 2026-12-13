@@ -1,6 +1,7 @@
 <?php
 /**
- * Elementor: the plugin's blocks as Elementor widgets.
+ * Elementor: the plugin's blocks as Elementor widgets, and an event's
+ * fields as dynamic tags.
  *
  * @package RayEtun\EventsCalendar
  */
@@ -32,6 +33,29 @@ class Elementor {
 		add_action( 'elementor/elements/categories_registered', array( __CLASS__, 'category' ) );
 		add_action( 'elementor/widgets/register', array( __CLASS__, 'widgets' ) );
 		add_action( 'elementor/editor/after_enqueue_styles', array( __CLASS__, 'editor_styles' ) );
+		add_action( 'elementor/dynamic_tags/register', array( __CLASS__, 'tags' ) );
+	}
+
+	/**
+	 * Register the event's fields as dynamic tags, in a group of their own.
+	 *
+	 * @param object $manager Elementor's dynamic tags manager.
+	 * @return void
+	 */
+	public static function tags( $manager ): void {
+		if ( ! class_exists( '\Elementor\Core\DynamicTags\Tag' ) || ! method_exists( $manager, 'register' ) ) {
+			return;
+		}
+		require_once RAYEC_DIR . 'includes/elementor/trait-event-source.php';
+
+		if ( method_exists( $manager, 'register_group' ) ) {
+			$manager->register_group( 'rayec', array( 'title' => __( 'Event', 'rayetun-events-calendar' ) ) );
+		}
+		foreach ( array( 'Tag_When', 'Tag_Where', 'Tag_Status', 'Tag_Places', 'Tag_Booking_Link' ) as $name ) {
+			require_once RAYEC_DIR . 'includes/elementor/class-' . strtolower( str_replace( '_', '-', $name ) ) . '.php';
+			$class = __NAMESPACE__ . '\\Elementor\\' . $name;
+			$manager->register( new $class() );
+		}
 	}
 
 	/**

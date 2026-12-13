@@ -192,6 +192,8 @@ class Rest {
 			array( '/categories', WP_REST_Server::CREATABLE, 'save_category', $manage ),
 			array( '/settings', WP_REST_Server::READABLE, 'get_settings', $manage ),
 			array( '/settings', WP_REST_Server::CREATABLE, 'save_settings', $manage ),
+			array( '/email-preview', WP_REST_Server::READABLE, 'email_preview', $manage ),
+			array( '/email-test', WP_REST_Server::CREATABLE, 'email_test', $manage ),
 			array( '/sample-data', WP_REST_Server::CREATABLE, 'add_sample_data', $manage ),
 			array( '/sample-data', WP_REST_Server::DELETABLE, 'remove_sample_data', $manage ),
 			array( '/calendar-page', WP_REST_Server::CREATABLE, 'create_calendar_page', $manage ),
@@ -816,6 +818,7 @@ class Rest {
 			'calendar'    => self::calendar_page_id() ? get_permalink( self::calendar_page_id() ) : get_post_type_archive_link( Post_Types::EVENT ),
 			'has_samples' => (bool) self::sample_ids(),
 			'my_bookings' => My_Bookings::page_url(),
+			'health'      => current_user_can( 'manage_options' ) ? Site_Health::warnings() : array(),
 		);
 	}
 
@@ -1010,6 +1013,8 @@ class Rest {
 			'capacity'      => (int) $event['rsvp']['capacity'],
 			'open'          => Registrations::is_open( $event ),
 			'access'        => (bool) $event['rsvp']['access'],
+			'approve'       => Approvals::required( $event ),
+			'waitlist'      => Waitlist::offered( $event ),
 			'max_places'    => Registrations::MAX_PLACES,
 			'door_list'     => Door_List::url( (int) $event['id'] ),
 			'dates'         => array_values( $dates ),
@@ -1070,8 +1075,22 @@ class Rest {
 			return new WP_Error( 'rayec_bad_status', __( 'That is not a registration status.', 'rayetun-events-calendar' ), array( 'status' => 400 ) );
 		}
 
-		$result = Registrations::set_status( (int) $row->id, $status, 'organiser' );
-		return is_wp_error( $result ) ? $result : self::registration_view( $result );
+		if ( Approvals::waiting( $row ) ) {
+			// Waiting for approval: confirming approves it, cancelling declines it, and both email the person.
+			$result = 'confirmed' === $status
+				? Approvals::approve( (int) $row->id )
+				: ( 'cancelled' === $status ? Approvals::decline( (int) $row->id, sanitize_textarea_field( (string) $request->get_param( 'note' ) ) ) : Registrations::set_status( (int) $row->id, $status, 'organiser' ) );
+		} elseif ( 'waitlisted' === $row->status && 'confirmed' === $status ) {
+			// Given a place from the waiting list by hand, even past the limit.
+			$result = Waitlist::give_place( (int) $row->id );
+		} else {
+			$result = Registrations::set_status( (int) $row->id, $status, 'organiser' );
+		}
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		// Said, so the dashboard does not claim an email went when it did not.
+		return self::registration_view( $result ) + array( 'mail_failed' => Registrations::mail_failed( (string) $row->email ) );
 	}
 
 	/**
@@ -1136,7 +1155,7 @@ class Rest {
 		}
 
 		$row = Registrations::get( (int) $result['id'] );
-		return $row ? self::registration_view( $row ) : array();
+		return $row ? self::registration_view( $row ) + array( 'mail_failed' => Registrations::mail_failed( (string) $row->email ) ) : array();
 	}
 
 	/**
@@ -1161,6 +1180,10 @@ class Rest {
 			'here'    => Check_In::arrived_places( $row ),
 			'remind'  => Reminders::reminded_time( $row ),
 			'course'  => '' !== Courses::key_of( $row ),
+			// Waiting for the organiser to approve it (not for a payment).
+			'waiting' => Approvals::waiting( $row ),
+			// Place in the line for its date, for a booking on the waiting list.
+			'line'    => 'waitlisted' === $row->status ? Waitlist::position( $row ) : 0,
 			'data'    => is_array( $data ) ? $data : array(),
 			'created' => get_date_from_gmt( (string) $row->created_utc, (string) get_option( 'date_format', 'F j, Y' ) . ' ' . Plugin::time_format() ),
 		);
@@ -1759,6 +1782,49 @@ class Rest {
 	 */
 	public static function get_settings(): array {
 		return Plugin::settings();
+	}
+
+	/**
+	 * One of the plugin's emails as it will look, with a made-up booking.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return array{subject: string, html: string, text: string}
+	 */
+	public static function email_preview( WP_REST_Request $request ): array {
+		$kind   = sanitize_key( (string) $request->get_param( 'kind' ) );
+		$sample = Email::sample( $kind );
+		return array(
+			'subject' => $sample['subject'],
+			'html'    => Email::html( $sample['subject'], $sample['text'] ),
+			'text'    => $sample['text'],
+		);
+	}
+
+	/**
+	 * Send the sample confirmation to the person asking, through the same
+	 * path as a real booking, so Site Health sees how it went.
+	 *
+	 * @return array{sent: bool, to: string}|WP_Error
+	 */
+	public static function email_test() {
+		$user = wp_get_current_user();
+		if ( ! is_email( (string) $user->user_email ) ) {
+			return new WP_Error( 'rayec_no_email', __( 'Your account has no email address to send the test to.', 'rayetun-events-calendar' ), array( 'status' => 400 ) );
+		}
+		$key = 'rayec_email_test_' . $user->ID;
+		if ( get_transient( $key ) ) {
+			return new WP_Error( 'rayec_too_soon', __( 'A test email was sent a moment ago. Give it a minute to arrive before sending another.', 'rayetun-events-calendar' ), array( 'status' => 429 ) );
+		}
+		set_transient( $key, 1, MINUTE_IN_SECONDS );
+
+		$sample = Email::sample( 'confirmation' );
+		/* translators: %s: the email's usual subject. */
+		$subject = sprintf( __( 'Test: %s', 'rayetun-events-calendar' ), $sample['subject'] );
+		$sent    = Registrations::send_mail( (string) $user->user_email, $subject, explode( "\n", $sample['text'] ) );
+		return array(
+			'sent' => $sent,
+			'to'   => (string) $user->user_email,
+		);
 	}
 
 	/**

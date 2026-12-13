@@ -42,6 +42,9 @@ body.rayec-app-screen {
 	--wp-components-color-accent: var(--rayec-primary);
 	--wp-components-color-accent-darker-10: var(--rayec-primary-strong);
 	--wp-components-color-accent-darker-20: #0d4a46;
+	--wpds-color-foreground-interactive-brand: var(--rayec-primary);
+	--wpds-color-background-interactive-brand-strong: var(--rayec-primary);
+	--wpds-color-stroke-focus: var(--rayec-primary);
 }
 
 body.rayec-app-screen[data-rayec-theme="dark"] {
@@ -76,6 +79,38 @@ body.rayec-app-screen[data-rayec-theme="dark"] {
 	--wp-components-color-gray-600: #7fa39c;
 	--wp-components-color-gray-700: #9db5b0;
 	--wp-components-color-gray-800: #c2d6d2;
+	/* WordPress 7 components read these design-system tokens, which assume a light page. */
+	--wpds-color-foreground-content-neutral: #ecf7f5;
+	--wpds-color-foreground-content-neutral-weak: #9db5b0;
+	--wpds-color-foreground-interactive-neutral: #ecf7f5;
+	--wpds-color-foreground-interactive-neutral-active: #ecf7f5;
+	--wpds-color-foreground-interactive-neutral-disabled: #7fa39c;
+	--wpds-color-foreground-interactive-brand-strong: #0b1f1d;
+	--wpds-color-foreground-interactive-brand-strong-active: #0b1f1d;
+	--wpds-color-foreground-interactive-brand-strong-disabled: #7fa39c;
+	--wpds-color-background-surface-neutral: #0b1f1d;
+	--wpds-color-background-surface-neutral-strong: #112b28;
+	--wpds-color-background-interactive-neutral-active: #17332f;
+	--wpds-color-background-interactive-neutral-disabled: #112b28;
+	--wpds-color-background-interactive-neutral-weak-active: #17332f;
+	--wpds-color-background-interactive-brand-strong-disabled: #17332f;
+	--wpds-color-stroke-surface-neutral: #1f423d;
+	--wpds-color-stroke-interactive-neutral: #7fa39c;
+	--wpds-color-stroke-interactive-neutral-active: #9db5b0;
+	--wpds-color-stroke-interactive-neutral-disabled: #2c5650;
+	--wpds-color-stroke-interactive-error: #fda29b;
+	--wpds-color-background-surface-info-weak: #0f2a44;
+	--wpds-color-stroke-surface-info: #2f5f8f;
+	--wpds-color-foreground-content-info: #cfe3ff;
+	--wpds-color-background-surface-success-weak: #0e3a26;
+	--wpds-color-stroke-surface-success: #2f7a52;
+	--wpds-color-foreground-content-success: #c9f2da;
+	--wpds-color-background-surface-warning-weak: #4a3505;
+	--wpds-color-stroke-surface-warning: #8a6a1f;
+	--wpds-color-foreground-content-warning: #fde9b0;
+	--wpds-color-background-surface-error-weak: #55160c;
+	--wpds-color-stroke-surface-error: #9b3b2e;
+	--wpds-color-foreground-content-error: #fecdc7;
 	color-scheme: dark;
 }
 
@@ -112,6 +147,38 @@ body.rayec-app-screen[data-rayec-theme="dark"] {
 		--wp-components-color-gray-600: #7fa39c;
 		--wp-components-color-gray-700: #9db5b0;
 		--wp-components-color-gray-800: #c2d6d2;
+		/* WordPress 7 components read these design-system tokens, which assume a light page. */
+		--wpds-color-foreground-content-neutral: #ecf7f5;
+		--wpds-color-foreground-content-neutral-weak: #9db5b0;
+		--wpds-color-foreground-interactive-neutral: #ecf7f5;
+		--wpds-color-foreground-interactive-neutral-active: #ecf7f5;
+		--wpds-color-foreground-interactive-neutral-disabled: #7fa39c;
+		--wpds-color-foreground-interactive-brand-strong: #0b1f1d;
+		--wpds-color-foreground-interactive-brand-strong-active: #0b1f1d;
+		--wpds-color-foreground-interactive-brand-strong-disabled: #7fa39c;
+		--wpds-color-background-surface-neutral: #0b1f1d;
+		--wpds-color-background-surface-neutral-strong: #112b28;
+		--wpds-color-background-interactive-neutral-active: #17332f;
+		--wpds-color-background-interactive-neutral-disabled: #112b28;
+		--wpds-color-background-interactive-neutral-weak-active: #17332f;
+		--wpds-color-background-interactive-brand-strong-disabled: #17332f;
+		--wpds-color-stroke-surface-neutral: #1f423d;
+		--wpds-color-stroke-interactive-neutral: #7fa39c;
+		--wpds-color-stroke-interactive-neutral-active: #9db5b0;
+		--wpds-color-stroke-interactive-neutral-disabled: #2c5650;
+		--wpds-color-stroke-interactive-error: #fda29b;
+		--wpds-color-background-surface-info-weak: #0f2a44;
+		--wpds-color-stroke-surface-info: #2f5f8f;
+		--wpds-color-foreground-content-info: #cfe3ff;
+		--wpds-color-background-surface-success-weak: #0e3a26;
+		--wpds-color-stroke-surface-success: #2f7a52;
+		--wpds-color-foreground-content-success: #c9f2da;
+		--wpds-color-background-surface-warning-weak: #4a3505;
+		--wpds-color-stroke-surface-warning: #8a6a1f;
+		--wpds-color-foreground-content-warning: #fde9b0;
+		--wpds-color-background-surface-error-weak: #55160c;
+		--wpds-color-stroke-surface-error: #9b3b2e;
+		--wpds-color-foreground-content-error: #fecdc7;
 		color-scheme: dark;
 	}
 }
@@ -3779,4 +3846,74 @@ a.rayec-attendee__email {
 	margin: 8px 0 0;
 	color: #8a2424;
 	font-weight: 600;
+}
+
+/* Site Health warnings on Home. */
+.rayec-health {
+	border-color: var(--rayec-amber);
+	box-shadow: inset 3px 0 0 var(--rayec-amber), var(--rayec-shadow);
+}
+
+.rayec-health .rayec-panel__title svg {
+	color: var(--rayec-amber-text);
+}
+
+.rayec-health__list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.rayec-health__list li {
+	margin: 0;
+	padding: 8px 0;
+	border-bottom: 1px solid var(--rayec-border);
+}
+
+.rayec-health__list li:first-child {
+	padding-top: 0;
+}
+
+.rayec-health__title {
+	display: block;
+	margin-bottom: 2px;
+}
+
+.rayec-health__text {
+	display: block;
+	color: var(--rayec-muted, inherit);
+	line-height: 1.5;
+}
+
+.rayec-health__more {
+	display: inline-block;
+	margin-top: 10px;
+	font-weight: 600;
+}
+
+/* Settings: how the emails look. */
+.rayec-email-preview__bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 12px;
+	margin: 12px 0;
+}
+
+.rayec-email-preview__bar .components-base-control {
+	min-width: 260px;
+}
+
+.rayec-email-preview {
+	overflow: hidden;
+	border: 1px solid var(--rayec-border);
+	border-radius: var(--rayec-radius);
+	background: #f2f4f7;
+}
+
+.rayec-email-preview__frame {
+	display: block;
+	width: 100%;
+	height: 640px;
+	border: 0;
 }

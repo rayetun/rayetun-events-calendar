@@ -135,6 +135,7 @@ class Admin {
 			'weekStartsOn'   => (int) Plugin::setting( 'week_starts_on' ),
 			'locale'         => str_replace( '_', '-', get_user_locale() ),
 			'canManage'      => current_user_can( 'manage_options' ),
+			'siteHealthUrl'  => admin_url( 'site-health.php' ),
 			'userName'       => $user->display_name,
 			'siteName'       => get_bloginfo( 'name' ),
 			'accessFeatures' => Venue::access_features(),
