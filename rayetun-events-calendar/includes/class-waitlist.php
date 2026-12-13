@@ -129,8 +129,8 @@ class Waitlist {
 	public static function position( object $row ): int {
 		global $wpdb;
 		$table = Registrations::table();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table; table name is internal.
-		$ahead = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE event_id = %d AND occurrence_start = %s AND status = %s AND id < %d", (int) $row->event_id, (string) $row->occurrence_start, 'waitlisted', (int) $row->id ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom table.
+		$ahead = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE event_id = %d AND occurrence_start = %s AND status = %s AND id < %d', $table, (int) $row->event_id, (string) $row->occurrence_start, 'waitlisted', (int) $row->id ) );
 		return $ahead + 1;
 	}
 
@@ -162,8 +162,8 @@ class Waitlist {
 	public static function promote_event( int $event_id ): int {
 		global $wpdb;
 		$table = Registrations::table();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table; table name is internal.
-		$starts = (array) $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT occurrence_start FROM {$table} WHERE event_id = %d AND status = %s", $event_id, 'waitlisted' ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom table.
+		$starts = (array) $wpdb->get_col( $wpdb->prepare( 'SELECT DISTINCT occurrence_start FROM %i WHERE event_id = %d AND status = %s', $table, $event_id, 'waitlisted' ) );
 		$moved  = 0;
 		foreach ( $starts as $start ) {
 			$moved += self::promote( $event_id, (string) $start );
@@ -202,8 +202,8 @@ class Waitlist {
 			$table = Registrations::table();
 			$taken = Registrations::taken( $event_id, array( $start ) );
 			$left  = (int) $event['rsvp']['capacity'] - (int) $taken[ $start ];
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table; table name is internal.
-			$line = (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE event_id = %d AND occurrence_start = %s AND status = %s ORDER BY id ASC LIMIT 50", $event_id, $start, 'waitlisted' ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom table.
+			$line = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE event_id = %d AND occurrence_start = %s AND status = %s ORDER BY id ASC LIMIT 50', $table, $event_id, $start, 'waitlisted' ) );
 			foreach ( $line as $row ) {
 				if ( (int) $row->places > $left ) {
 					break; // First come, first served: nobody jumps the queue.
