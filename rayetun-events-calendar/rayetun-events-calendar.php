@@ -3,7 +3,7 @@
  * Plugin Name:       RayEtun Accessible Events Calendar – Recurring Events, RSVP & Booking
  * Plugin URI:        https://wordpress.org/plugins/rayetun-events-calendar/
  * Description:       Accessible event calendar with free RSVP & bookings, event management, recurring events, four calendar views, venues, and iCal import and export.
- * Version:           1.1.0
+ * Version:           1.1.1
  * Requires at least: 6.9
  * Requires PHP:      8.1
  * Author:            RayEtun
@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'RAYEC_VERSION', '1.1.0' );
+define( 'RAYEC_VERSION', '1.1.1' );
 define( 'RAYEC_DB_VERSION', '2' );
 
 /*

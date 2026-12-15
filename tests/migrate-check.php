@@ -28,6 +28,7 @@ use RayEtun\EventsCalendar\Import;
 use RayEtun\EventsCalendar\Migrate;
 use RayEtun\EventsCalendar\Occurrences;
 use RayEtun\EventsCalendar\Post_Types;
+use RayEtun\EventsCalendar\Registrations;
 
 global $wpdb;
 
@@ -53,7 +54,7 @@ $ours_for = static function ( int $their_id, string $type ): int {
 	$found = get_posts(
 		array(
 			'post_type'      => $type,
-			'post_status'    => 'any',
+			'post_status'    => array( 'any', 'trash' ),
 			'posts_per_page' => 1,
 			'fields'         => 'ids',
 			'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
@@ -98,6 +99,7 @@ $tidy = static function () use ( $prefix, $ours_for ) {
 $tidy();
 
 $record = get_option( 'rayec_migration', null );
+$undone = get_option( Migrate::UNDONE, null );
 
 $passed = 0;
 $failed = 0;
@@ -274,13 +276,151 @@ Event::forget();
 $check( 'and the series is still the same series', 'FREQ=WEEKLY;BYDAY=TU;UNTIL=20270427' === ( Event::get( $ours_for( $weekly, Post_Types::EVENT ) )['rrule'] ?? '' ) );
 
 /*
+ * Undo.
+ */
+echo "\nUndo\n";
+
+$mine = array(
+	Post_Types::EVENT     => array( $ours_for( $one_off, Post_Types::EVENT ), $ours_for( $weekly, Post_Types::EVENT ), $ours_for( $irregular, Post_Types::EVENT ) ),
+	Post_Types::VENUE     => array( $ours_for( $venue, Post_Types::VENUE ) ),
+	Post_Types::ORGANIZER => array( $ours_for( $organizer, Post_Types::ORGANIZER ) ),
+);
+
+// The site's own migrated posts are set aside while the undo runs, so it
+// cannot touch them, and put back however this script ends.
+$held     = array_diff(
+	array_map(
+		'intval',
+		$wpdb->get_col( $wpdb->prepare( 'SELECT post_id FROM %i WHERE meta_key = %s AND meta_value = %s', $wpdb->postmeta, Import::SOURCE_META, Migrate::SOURCE ) )
+	),
+	array_merge( ...array_values( $mine ) )
+);
+$put_back = static function () use ( $wpdb, $held ) {
+	foreach ( $held as $id ) {
+		$wpdb->update(
+			$wpdb->postmeta,
+			array( 'meta_value' => Migrate::SOURCE ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+			array(
+				'post_id'  => $id,
+				'meta_key' => Import::SOURCE_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+			)
+		);
+		wp_cache_delete( $id, 'post_meta' );
+	}
+};
+register_shutdown_function( $put_back );
+foreach ( $held as $id ) {
+	$wpdb->update(
+		$wpdb->postmeta,
+		array( 'meta_value' => 'migrate-check-held' ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+		array(
+			'post_id'  => $id,
+			'meta_key' => Import::SOURCE_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+		)
+	);
+}
+
+$summary = Migrate::undo_summary();
+if ( 3 !== $summary['events'] || 1 !== $summary['venues'] || 1 !== $summary['organizers'] ) {
+	$check( 'only this check\'s own events are in the undo', false, wp_json_encode( $summary ) );
+} else {
+	$table     = Registrations::table();
+	$series_id = $mine[ Post_Types::EVENT ][1];
+	$one_id    = $mine[ Post_Types::EVENT ][0];
+	$now       = gmdate( 'Y-m-d H:i:s' );
+	$wpdb->insert(
+		$table,
+		array(
+			'event_id'         => $series_id,
+			'occurrence_start' => '2027-03-02 18:00:00',
+			'name'             => 'Migrate check',
+			'email'            => 'migrate-check@example.com',
+			'places'           => 3,
+			'status'           => 'confirmed',
+			'created_utc'      => $now,
+			'updated_utc'      => $now,
+		)
+	);
+	$booking = (int) $wpdb->insert_id;
+
+	$mails = 0;
+	add_filter(
+		'pre_wp_mail',
+		static function () use ( &$mails ) {
+			++$mails;
+			return true;
+		}
+	);
+
+	$summary = Migrate::undo_summary();
+	$check( 'the dialog is told what will go, and who is booked', 3 === $summary['events'] && 1 === $summary['venues'] && 1 === $summary['organizers'] && 1 === $summary['booked_events'] && 3 === $summary['booked_people'], wp_json_encode( $summary ) );
+
+	$refused = Migrate::rollback( '' );
+	$check( 'an undo not said plainly does nothing', is_wp_error( $refused ) && 'publish' === get_post_status( $one_id ) );
+
+	$undo = static function ( bool $booked_too = false ) {
+		$guard = 0;
+		do {
+			$result = Migrate::rollback( 'undo', $booked_too );
+		} while ( is_array( $result ) && $result['more'] && ++$guard < 50 );
+		Event::forget();
+		return $result;
+	};
+
+	$first = $undo();
+	$check( 'events go to the bin, not away for good', 'trash' === get_post_status( $one_id ) && 'trash' === get_post_status( $mine[ Post_Types::EVENT ][2] ), wp_json_encode( $first ) );
+	$check( 'the event with people booked on a coming date stays published', 'publish' === get_post_status( $series_id ) && 1 === $first['kept'] && 3 === $first['kept_people'] );
+	$check( 'its venue and organizer stay, since it still uses them', 'publish' === get_post_status( $mine[ Post_Types::VENUE ][0] ) && 'publish' === get_post_status( $mine[ Post_Types::ORGANIZER ][0] ) && 0 === $first['venues'] + $first['organizers'] );
+	$kept = Migrate::undone();
+	$check( 'the record says who undid it and when', $kept && get_current_user_id() === (int) $kept['by'] && '' !== $kept['finished'] && '' !== $kept['when'] && 2 === (int) $kept['events'], wp_json_encode( $kept ) );
+
+	$second = $undo();
+	$check( 'a second undo does nothing, the record included', is_array( $second ) && 0 === $second['removed'] && 'publish' === get_post_status( $series_id ) && Migrate::undone() === $kept, wp_json_encode( $second ) );
+
+	$third = $undo( true );
+	$check( 'ticked, the booked event goes to the bin too, with its venue and organizer', 'trash' === get_post_status( $series_id ) && 'trash' === get_post_status( $mine[ Post_Types::VENUE ][0] ) && 'trash' === get_post_status( $mine[ Post_Types::ORGANIZER ][0] ), wp_json_encode( $third ) );
+	$check( 'its bookings are still there in the bin', 1 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE id = %d', $table, $booking ) ) );
+	$check( 'nobody was emailed by any of it', 0 === $mails, (string) $mails );
+
+	wp_untrash_post( $series_id );
+	$taken = Registrations::taken( $series_id );
+	$check( 'restored, the event has its bookings back', 3 === (int) ( $taken['2027-03-02 18:00:00'] ?? 0 ), wp_json_encode( $taken ) );
+
+	// Theirs are back first, or the run below would copy the site's own
+	// events again beside them.
+	$put_back();
+	$count  = static fn() => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE post_type = %s', $wpdb->posts, Post_Types::EVENT ) );
+	$was    = $count();
+	$guard  = 0;
+	$offset = 0;
+	do {
+		$result = Migrate::run(
+			array(
+				'offset'      => $offset,
+				'keep_status' => true,
+			)
+		);
+		$offset = is_array( $result ) ? (int) $result['offset'] : 0;
+	} while ( is_array( $result ) && $result['more'] && ++$guard < 50 );
+	Event::forget();
+	$check( 'migrating again brings the bin copies back rather than making new ones', $was === $count() && 'publish' === get_post_status( $one_id ) && 'publish' === get_post_status( $mine[ Post_Types::VENUE ][0] ), wp_json_encode( array( $was, $count(), get_post_status( $one_id ) ) ) );
+}
+$put_back();
+
+/*
  * Tidy up.
  */
+$check( 'the site\'s own migrated posts are back as they were', count( $held ) === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE meta_key = %s AND meta_value = %s', $wpdb->postmeta, Import::SOURCE_META, Migrate::SOURCE ) ) - count( array_filter( array_merge( ...array_values( $mine ) ) ) ), (string) count( $held ) );
 $tidy();
 if ( null === $record ) {
 	delete_option( 'rayec_migration' );
 } else {
 	update_option( 'rayec_migration', $record, false );
+}
+if ( null === $undone ) {
+	delete_option( Migrate::UNDONE );
+} else {
+	update_option( Migrate::UNDONE, $undone, false );
 }
 $left = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE post_id IN (%d, %d, %d)', $occurrences, $one_off, $weekly, $irregular ) );
 if ( $left ) {

@@ -84,7 +84,7 @@ function contrastRatio( one, two ) {
 				c <= 0.04045 ? c / 12.92 : ( ( c + 0.055 ) / 1.055 ) ** 2.4
 			)
 			.reduce(
-				( sum, c, i ) => sum + ( c * [ 0.2126, 0.7152, 0.0722 ][ i ] ),
+				( sum, c, i ) => sum + c * [ 0.2126, 0.7152, 0.0722 ][ i ],
 				0
 			);
 	};
@@ -567,6 +567,50 @@ export default function Settings() {
 					type="email"
 					value={ form.access_contact || '' }
 					onChange={ ( value ) => set( { access_contact: value } ) }
+				/>
+			),
+		},
+		{
+			key: 'access_forget',
+			label: __( 'Clear access requests', 'rayetun-events-calendar' ),
+			help: __(
+				'What people write about their access needs can say something about their health. Clear it once the date has passed: the booking stays, only the note goes. WordPress’s privacy policy guide has suggested words that say so.',
+				'rayetun-events-calendar'
+			),
+			render: ( props ) => (
+				<SelectControl
+					{ ...props }
+					value={ String( form.access_forget || 0 ) }
+					options={ [
+						{
+							label: __( 'Keep them', 'rayetun-events-calendar' ),
+							value: '0',
+						},
+						{
+							label: __(
+								'30 days after the date',
+								'rayetun-events-calendar'
+							),
+							value: '30',
+						},
+						{
+							label: __(
+								'90 days after the date',
+								'rayetun-events-calendar'
+							),
+							value: '90',
+						},
+						{
+							label: __(
+								'A year after the date',
+								'rayetun-events-calendar'
+							),
+							value: '365',
+						},
+					] }
+					onChange={ ( value ) =>
+						set( { access_forget: Number( value ) } )
+					}
 				/>
 			),
 		},

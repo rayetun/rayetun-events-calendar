@@ -261,8 +261,11 @@ remove_filter( 'rayec_send_reminder', $stop );
 $check( 'rayec_send_reminder can stop it, for an add-on that sends its own', ! $mails && $has( (string) Registrations::get( $carl )->data, '"reminded_at"' ) );
 
 $fired = 0;
-$count = static function () use ( &$fired ) {
-	++$fired;
+// Only this check's own: the site may have real bookings due in the window too.
+$count = static function ( $row ) use ( &$fired, $far ) {
+	if ( (int) $row->id === $far ) {
+		++$fired;
+	}
 };
 add_action( 'rayec_reminder_sent', $count );
 $longer = static fn() => 36;

@@ -5,7 +5,7 @@ Tags:              events, event calendar, event registration, recurring events,
 Requires at least: 6.9
 Tested up to:      7.2
 Requires PHP:      8.1
-Stable tag:        1.1.0
+Stable tag:        1.1.1
 License:           GPLv2 or later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,16 +21,18 @@ It is made so that everyone can use your calendar, including people who use a ke
 
 Everything here is free. There is no licence key, and nothing is locked.
 
+👀 **See it working first.** The [demo site](https://events-calendar.rayetun.com/) has a live calendar you can browse and book on. It sends no emails, and bookings are cleared every night.
+
 = 🎯 What you can run with it =
 
-* 🧘 **Classes and courses** — yoga, fitness, evening classes, anything that repeats weekly
-* ⛪ **Churches, charities and community centres** — services, groups and drop-ins
-* 🎓 **Schools, colleges and universities** — term dates, open days and lectures
-* 🎪 **Festivals and conferences** — a programme page grouping dozens of events
-* 🎭 **Theatres, galleries and museums** — runs of performances, late openings and tours
-* 🏢 **Coworking spaces and venues** — rooms inside a building, each with its own board
-* 🏃 **Clubs and sports** — fixtures, training nights and socials
-* 💼 **Webinars and online events** — joining links and time zones, no venue needed
+Made first for the people who run events for their community:
+
+* 🤝 **Community groups and nonprofits** — meetings, drop-ins, volunteer days and fundraisers
+* ⛪ **Churches and faith groups** — services, groups and events for every age
+* 🎓 **Schools, colleges and universities** — term dates, open days, parents' evenings and lectures
+* 🏛️ **Charities, libraries and community centres** — regular groups, talks and rooms to book
+
+It works just as well for studios running classes and courses, theatres, galleries and venues, festivals and conferences, clubs and sports, and online events.
 
 = ✨ What it does =
 
@@ -146,6 +148,10 @@ That there is nothing to switch on. Every calendar view works with a keyboard al
 
 For the technically minded: the month grid is a real HTML table with arrow-key navigation, every view works with JavaScript switched off, focus is managed when the calendar changes in place, and forced colours are honoured.
 
+= 🔍 What can't the Accessibility Guard check? =
+
+It reads what you write for each event: the description, the pictures, the links, the venue's access details and the times. It does not look at the rest of your site or your theme, and it cannot tell whether someone using a screen reader can finish a booking on your site; only a person testing with one can. Passing the Guard is a good sign, not a certificate, and this plugin does not claim to make a site certified as accessible.
+
 = 🔁 Does a repeating event create hundreds of posts? =
 
 No. A weekly class is one event, however long it runs, so your list of events stays short and your site stays quick. The plugin works out the dates two years ahead and keeps adding more as time goes on.
@@ -160,7 +166,7 @@ Yes — move it, skip it, end the series before it, or split the series and chan
 
 = 📥 Can I import events from another plugin? =
 
-Yes, two ways. Most calendar plugins can save your events as a calendar file (ending in `.ics`), and **Events → Import** reads it. If you are coming from **The Events Calendar**, there is a dedicated move that brings your events, venues and organisers across, keeps your old links working, and can be undone completely. Your old events are left exactly as they were.
+Yes, two ways. Most calendar plugins can save your events as a calendar file (ending in `.ics`), and **Events → Import** reads it. If you are coming from **The Events Calendar**, there is a dedicated move that brings your events, venues and organisers across, keeps your old links working, and can be undone. Undoing it moves what it made to the bin, bookings and all, so nothing is deleted for good, and events people have booked on stay unless you say otherwise. Your old events are left exactly as they were. The [moving guide](https://events-calendar.rayetun.com/moving-from-the-events-calendar/) shows what comes across and how.
 
 = 🎟️ Can people book a place? =
 
@@ -168,7 +174,7 @@ Yes, free places, with no account. Switch on **Take registrations** in the event
 
 = 📧 What if booking emails don't arrive? =
 
-Go to **Settings**, look at the email preview and press **Send a test email**. WordPress's **Site Health** screen tells you if the plugin's last email failed, and why, and warns you if scheduled tasks such as reminders are running late. Most missing emails come down to the site's mail setup: sending through a proper mail service, with SPF, DKIM and DMARC set up for your domain, keeps them out of spam.
+Go to **Settings**, look at the email preview and press **Send a test email**. WordPress's **Site Health** screen tells you if the plugin's last email failed, and why, warns you if scheduled tasks such as reminders are running late, and lists when each one last finished. Most missing emails come down to the site's mail setup: sending through a proper mail service, with SPF, DKIM and DMARC set up for your domain, keeps them out of spam.
 
 = 💳 Can I sell tickets? =
 
@@ -177,6 +183,8 @@ Not in this plugin: places here are free. Paid tickets are planned for the separ
 = 🔐 What is stored about the people who book, and can it be removed? =
 
 Their name, their email address, the places booked and anything they write in the access field, kept in a table of the plugin's own. None of it is sent anywhere else. Bookings are included in WordPress's own **Export Personal Data** and **Erase Personal Data** tools, under Tools in the dashboard.
+
+What people write about their access needs can say something about their health, so **Settings** can clear it 30 days, 90 days or a year after the date; the booking itself stays. WordPress's **privacy policy guide** (Settings → Privacy) has suggested words for your privacy policy that say what a booking stores and who sees it. They are a starting point to check against how you run your events, not legal advice.
 
 = 📤 Can visitors add an event to their own calendar? =
 
@@ -242,7 +250,7 @@ To rebuild it, install Node.js 20 or later, run `npm install` in the repository 
 
 = 💬 Get support =
 
-Post in the [WordPress.org support forum](https://wordpress.org/support/plugin/rayetun-events-calendar/). We aim to respond within 24 hours on business days.
+The [documentation](https://events-calendar.rayetun.com/docs/) covers every screen and setting. For anything else, post in the [WordPress.org support forum](https://wordpress.org/support/plugin/rayetun-events-calendar/). We aim to respond within 24 hours on business days.
 
 == External Services ==
 
@@ -272,6 +280,13 @@ The address lookup and the maps are provided by the OpenStreetMap Foundation: [t
 10. Importing from another calendar or a spreadsheet, with a plan to read before anything is added.
 
 == Changelog ==
+
+= 1.1.1 =
+* 🗑️ **A safer undo for the move from The Events Calendar** — it now moves what it made to the bin instead of deleting it, so Restore brings an event back with its bookings. The dialog counts what will go and how many people are booked. Events with people booked on a coming date stay unless you tick a box, nobody is emailed, and the panel says who undid it and when. Bringing events across again puts the ones in the bin back instead of making copies.
+* 🔐 **Access requests and privacy** — suggested words for your privacy policy in WordPress's privacy policy guide, and a setting that clears access requests 30 days, 90 days or a year after the date. The line under the access field now says when the person who arranges access sees it too.
+* 🩺 **Site Health** lists when each scheduled task last finished, and the setup guide shows the same warnings as the dashboard.
+* 👀 **A demo site and documentation** — the readme now links to the live demo at events-calendar.rayetun.com, its documentation and the guide to moving from The Events Calendar.
+* 🔧 **Fixed:** on sites whose database has no named locks, such as WordPress Playground, two people booking the last place at the same moment could both get it, and someone waiting could be turned away although the place had come free. The booking lock for those sites is rebuilt, and tested with sixteen people racing for five places.
 
 = 1.1.0 =
 * 👍 **Approve each booking** — a switch per event. Bookings wait for you, hold their place, and the person is told you'll confirm. Approve or decline in Who is coming, and they are emailed either way.

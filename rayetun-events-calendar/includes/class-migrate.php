@@ -61,6 +61,16 @@ class Migrate {
 	const BATCH = 20;
 
 	/**
+	 * Events moved to the bin in one undo request.
+	 */
+	const UNDO_BATCH = 100;
+
+	/**
+	 * The record of the last undo: who, when and what it did.
+	 */
+	const UNDONE = 'rayec_migration_undone';
+
+	/**
 	 * Hooks.
 	 *
 	 * @return void
@@ -106,15 +116,123 @@ class Migrate {
 			'migrated'   => count( $done ),
 			'remaining'  => max( 0, $counts['events'] - count( $done ) ),
 			'last_run'   => get_option( 'rayec_migration', null ),
+			'undo'       => self::undo_summary(),
+			'undone'     => self::undone(),
 		);
+	}
+
+	/**
+	 * What an undo would move to the bin, and the bookings it would touch.
+	 *
+	 * @return array{events: int, venues: int, organizers: int, booked_events: int, booked_people: int}
+	 */
+	public static function undo_summary(): array {
+		$made   = self::made();
+		$booked = self::booked( $made[ Post_Types::EVENT ] );
+		return array(
+			'events'        => count( $made[ Post_Types::EVENT ] ),
+			'venues'        => count( $made[ Post_Types::VENUE ] ),
+			'organizers'    => count( $made[ Post_Types::ORGANIZER ] ),
+			'booked_events' => count( $booked ),
+			'booked_people' => array_sum( $booked ),
+		);
+	}
+
+	/**
+	 * The last undo, ready to show: who did it, when, and what it did.
+	 *
+	 * @return array<string, mixed>|null
+	 */
+	public static function undone(): ?array {
+		$record = get_option( self::UNDONE, null );
+		if ( ! is_array( $record ) || empty( $record['finished'] ) ) {
+			return null;
+		}
+		$user = get_userdata( (int) ( $record['by'] ?? 0 ) );
+		$time = strtotime( (string) $record['finished'] );
+
+		$record['name'] = $user ? $user->display_name : (string) ( $record['name'] ?? '' );
+		$record['when'] = $time ? wp_date( (string) get_option( 'date_format' ) . ' ' . (string) get_option( 'time_format' ), $time ) : '';
+		return $record;
+	}
+
+	/**
+	 * Everything this migration made that is not in the bin.
+	 *
+	 * @return array<string, array<int, int>> Post type => post IDs.
+	 */
+	private static function made(): array {
+		global $wpdb;
+
+		$out = array(
+			Post_Types::EVENT     => array(),
+			Post_Types::VENUE     => array(),
+			Post_Types::ORGANIZER => array(),
+		);
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one lookup over our own meta, on the owner's command.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT p.ID, p.post_type FROM {$wpdb->posts} p
+				 INNER JOIN {$wpdb->postmeta} src ON src.post_id = p.ID AND src.meta_key = %s AND src.meta_value = %s
+				 WHERE p.post_type IN (%s, %s, %s) AND p.post_status NOT IN ('trash', 'auto-draft', 'inherit')
+				 ORDER BY p.ID",
+				Import::SOURCE_META,
+				self::SOURCE,
+				Post_Types::EVENT,
+				Post_Types::VENUE,
+				Post_Types::ORGANIZER
+			)
+		);
+		foreach ( (array) $rows as $row ) {
+			$out[ (string) $row->post_type ][] = (int) $row->ID;
+		}
+		return $out;
+	}
+
+	/**
+	 * People booked on dates still to come, for each of these events that has
+	 * any. Someone on a waiting list counts: they would lose their place too.
+	 *
+	 * @param int[] $event_ids Event IDs.
+	 * @return array<int, int> Event ID => people.
+	 */
+	private static function booked( array $event_ids ): array {
+		global $wpdb;
+
+		if ( ! $event_ids ) {
+			return array();
+		}
+		$table    = $wpdb->prefix . Registrations::TABLE;
+		$statuses = array_merge( Registrations::HOLDING, array( 'waitlisted' ) );
+		$in       = implode( ',', array_fill( 0, count( $event_ids ), '%d' ) );
+		$marks    = implode( ',', array_fill( 0, count( $statuses ), '%s' ) );
+		// A day either side of now covers every time zone; each event's own
+		// zone decides below.
+		$since = gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- custom table; $in and $marks are one placeholder per value, built above.
+		$rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT event_id, occurrence_start, SUM(places) AS people FROM {$table} WHERE event_id IN ({$in}) AND status IN ({$marks}) AND occurrence_start >= %s GROUP BY event_id, occurrence_start", array_merge( array_map( 'intval', $event_ids ), $statuses, array( $since ) ) ) );
+
+		$out = array();
+		foreach ( $rows as $row ) {
+			$id    = (int) $row->event_id;
+			$event = Event::get( $id );
+			$zone  = Event::timezone( (string) ( $event['timezone'] ?? '' ) );
+			$now   = ( new \DateTimeImmutable( 'now', $zone ) )->format( 'Y-m-d H:i:s' );
+			if ( (string) $row->occurrence_start < $now ) {
+				continue;
+			}
+			$out[ $id ] = ( $out[ $id ] ?? 0 ) + (int) $row->people;
+		}
+		return $out;
 	}
 
 	/**
 	 * Their event IDs that have already been brought across.
 	 *
+	 * @param bool $with_bin Count ours that are in the bin too.
 	 * @return array<int, int> Their ID => our ID.
 	 */
-	private static function migrated_ids(): array {
+	private static function migrated_ids( bool $with_bin = false ): array {
 		global $wpdb;
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one lookup over our own meta.
@@ -123,11 +241,12 @@ class Migrate {
 				"SELECT uid.post_id AS ours, uid.meta_value AS theirs
 				 FROM {$wpdb->postmeta} uid
 				 INNER JOIN {$wpdb->postmeta} src ON src.post_id = uid.post_id AND src.meta_key = %s AND src.meta_value = %s
-				 INNER JOIN {$wpdb->posts} p ON p.ID = uid.post_id AND p.post_type = %s AND p.post_status <> 'trash'
+				 INNER JOIN {$wpdb->posts} p ON p.ID = uid.post_id AND p.post_type = %s AND p.post_status <> %s
 				 WHERE uid.meta_key = %s",
 				Import::SOURCE_META,
 				self::SOURCE,
 				Post_Types::EVENT,
+				$with_bin ? '' : 'trash',
 				Import::UID_META
 			)
 		);
@@ -172,7 +291,7 @@ class Migrate {
 	 * @return array<string, mixed>
 	 */
 	public static function plan( int $limit = 50 ): array {
-		$done   = self::migrated_ids();
+		$done   = self::migrated_ids( true );
 		$rows   = array();
 		$counts = array(
 			'new'     => 0,
@@ -255,7 +374,9 @@ class Migrate {
 		$keep   = ! empty( $options['keep_status'] );
 		$status = in_array( $options['post_status'] ?? '', array( 'publish', 'draft', 'pending' ), true ) ? (string) $options['post_status'] : 'draft';
 
-		$done    = self::migrated_ids();
+		// One in the bin from an undo is brought back, bookings and all,
+		// rather than made again beside it.
+		$done    = self::migrated_ids( true );
 		$batch   = self::their_events( $offset, self::BATCH );
 		$added   = 0;
 		$updated = 0;
@@ -270,6 +391,9 @@ class Migrate {
 			}
 
 			$ours = $done[ $post->ID ] ?? 0;
+			if ( $ours && 'trash' === get_post_status( $ours ) ) {
+				wp_untrash_post( $ours );
+			}
 			$save = array(
 				'title'        => $data['title'],
 				'description'  => $data['description'],
@@ -350,55 +474,129 @@ class Migrate {
 	}
 
 	/**
-	 * Undo a migration: remove what it made, and nothing else.
+	 * Undo a migration: move what it made to the bin, and nothing else.
 	 *
 	 * Their events, venues and organizers were never touched, so this puts the
-	 * site back where it was.
+	 * site back where it was. Nothing is deleted for good: bookings stay with
+	 * their events in the bin, and WordPress's Restore brings both back.
+	 * Events with people booked on a date still to come stay where they are
+	 * unless the owner says otherwise, and nobody is emailed.
 	 *
-	 * @param string $confirm The word "undo", said in as many words.
+	 * Runs in batches; the caller asks again while "more" is true.
+	 *
+	 * @param string $confirm    The word "undo", said in as many words.
+	 * @param bool   $booked_too Move events with coming bookings to the bin too.
 	 * @return array<string, mixed>|WP_Error
 	 */
-	public static function rollback( string $confirm = '' ) {
+	public static function rollback( string $confirm = '', bool $booked_too = false ) {
 		if ( ! current_user_can( 'delete_posts' ) ) {
 			return new WP_Error( 'rayec_forbidden', __( 'You cannot remove these events.', 'rayetun-events-calendar' ), array( 'status' => 403 ) );
 		}
-		// Deleting is the one thing here that cannot be undone, so the word has
-		// to be said out loud: a stray or repeated request cannot do it.
+		// The word has to be said out loud: a stray or repeated request
+		// cannot do it.
 		if ( 'undo' !== $confirm ) {
 			return new WP_Error( 'rayec_not_confirmed', __( 'Say so plainly to undo a migration.', 'rayetun-events-calendar' ), array( 'status' => 400 ) );
 		}
+		return Registrations::quietly( static fn() => self::to_bin( $booked_too ) );
+	}
 
-		$removed = 0;
-		foreach ( array( Post_Types::EVENT, Post_Types::VENUE, Post_Types::ORGANIZER ) as $type ) {
-			$ids = get_posts(
-				array(
-					'post_type'      => $type,
-					'post_status'    => 'any',
-					// phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page -- a deliberate ceiling.
-					'posts_per_page' => 500,
-					'fields'         => 'ids',
-					'no_found_rows'  => true,
-					// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- one-off, on the owner's own command.
-					'meta_query'     => array(
-						array(
-							'key'   => Import::SOURCE_META,
-							'value' => self::SOURCE,
-						),
-					),
-				)
+	/**
+	 * One batch of an undo.
+	 *
+	 * @param bool $booked_too Move events with coming bookings to the bin too.
+	 * @return array<string, mixed>
+	 */
+	private static function to_bin( bool $booked_too ): array {
+		$made   = self::made();
+		$booked = self::booked( $made[ Post_Types::EVENT ] );
+		$keep   = $booked_too ? array() : array_keys( $booked );
+		$go     = array_values( array_diff( $made[ Post_Types::EVENT ], $keep ) );
+		$batch  = array_slice( $go, 0, self::UNDO_BATCH );
+		$more   = count( $go ) > count( $batch );
+
+		// One record across the batches of one undo.
+		$record = get_option( self::UNDONE, null );
+		if ( ! is_array( $record ) || ! empty( $record['finished'] ) ) {
+			$user   = wp_get_current_user();
+			$record = array(
+				'by'          => (int) $user->ID,
+				'name'        => (string) $user->display_name,
+				'started'     => current_time( 'mysql' ),
+				'finished'    => '',
+				'events'      => 0,
+				'venues'      => 0,
+				'organizers'  => 0,
+				'kept'        => 0,
+				'kept_people' => 0,
 			);
-			foreach ( $ids as $id ) {
-				wp_delete_post( (int) $id, true );
-				++$removed;
+		}
+
+		foreach ( $batch as $id ) {
+			if ( wp_trash_post( $id ) ) {
+				++$record['events'];
 			}
 		}
 
-		delete_option( 'rayec_migration' );
+		if ( ! $more ) {
+			// A venue or organizer goes only when no event outside the bin
+			// still uses it: the ones kept, or one written here since.
+			foreach ( array(
+				'venues'     => array( Post_Types::VENUE, '_rayec_venue_id' ),
+				'organizers' => array( Post_Types::ORGANIZER, '_rayec_organizer_id' ),
+			) as $key => $what ) {
+				$used = self::in_use( $what[1] );
+				foreach ( $made[ $what[0] ] as $id ) {
+					if ( ! isset( $used[ $id ] ) && wp_trash_post( $id ) ) {
+						++$record[ $key ];
+					}
+				}
+			}
+			$record['kept']        = count( $keep );
+			$record['kept_people'] = array_sum( array_intersect_key( $booked, array_flip( $keep ) ) );
+			$record['finished']    = current_time( 'mysql' );
+		}
+
+		$moved = $record['events'] + $record['venues'] + $record['organizers'];
+		// An undo with nothing left to move changes nothing, the record of
+		// the one before included.
+		if ( $moved > 0 || $more ) {
+			update_option( self::UNDONE, $record, false );
+		}
+
+		if ( ! $more && ! array_filter( self::made() ) ) {
+			delete_option( 'rayec_migration' );
+		}
 
 		return array(
-			'removed' => $removed,
-			'more'    => $removed >= 1500,
+			'events'      => $record['events'],
+			'venues'      => $record['venues'],
+			'organizers'  => $record['organizers'],
+			'kept'        => $record['kept'],
+			'kept_people' => $record['kept_people'],
+			'removed'     => $moved,
+			'more'        => $more,
 		);
+	}
+
+	/**
+	 * Venues or organizers that an event outside the bin points to.
+	 *
+	 * @param string $meta_key The event's link to them.
+	 * @return array<int, true>
+	 */
+	private static function in_use( string $meta_key ): array {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one lookup, on the owner's command.
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT DISTINCT m.meta_value FROM {$wpdb->postmeta} m
+				 INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id AND p.post_type = %s AND p.post_status NOT IN ('trash', 'auto-draft', 'inherit')
+				 WHERE m.meta_key = %s",
+				Post_Types::EVENT,
+				$meta_key
+			)
+		);
+		return array_fill_keys( array_map( 'intval', (array) $ids ), true );
 	}
 
 	/**
@@ -725,7 +923,7 @@ class Migrate {
 		$found = get_posts(
 			array(
 				'post_type'      => $type,
-				'post_status'    => 'any',
+				'post_status'    => array( 'any', 'trash' ),
 				'posts_per_page' => 1,
 				'fields'         => 'ids',
 				'no_found_rows'  => true,
@@ -743,7 +941,20 @@ class Migrate {
 				),
 			)
 		);
-		return $found ? (int) $found[0] : 0;
+		if ( ! $found ) {
+			return 0;
+		}
+		// Put in the bin by an undo, and needed again.
+		if ( 'trash' === get_post_status( (int) $found[0] ) ) {
+			wp_untrash_post( (int) $found[0] );
+			wp_update_post(
+				array(
+					'ID'          => (int) $found[0],
+					'post_status' => 'publish',
+				)
+			);
+		}
+		return (int) $found[0];
 	}
 
 	/**

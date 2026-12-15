@@ -100,6 +100,7 @@ export default function SetupGuide( { open, onClose, onState } ) {
 
 	const days = weekdayNames( 'long' );
 	const found = state.found || [];
+	const health = state.health || [];
 
 	const steps = [
 		{
@@ -359,6 +360,24 @@ export default function SetupGuide( { open, onClose, onState } ) {
 									'Export a calendar file from it and Import will read it.',
 									'rayetun-events-calendar'
 							  ) }
+					</p>
+				</div>
+			) }
+
+			{ 0 === step && health.length > 0 && (
+				<div className="rayec-setup__found rayec-setup__health">
+					{ health.map( ( warning ) => (
+						<p key={ warning.id }>
+							<strong>{ warning.title }.</strong> { warning.text }
+						</p>
+					) ) }
+					<p>
+						<a href={ config.siteHealthUrl }>
+							{ __(
+								'See what to do in Site Health',
+								'rayetun-events-calendar'
+							) }
+						</a>
 					</p>
 				</div>
 			) }

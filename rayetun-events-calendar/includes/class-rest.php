@@ -2323,7 +2323,7 @@ class Rest {
 	 */
 	public static function migrate_undo( WP_REST_Request $request ) {
 		$params = (array) $request->get_json_params();
-		return Migrate::rollback( (string) ( $params['confirm'] ?? '' ) );
+		return Migrate::rollback( (string) ( $params['confirm'] ?? '' ), ! empty( $params['booked_too'] ) );
 	}
 
 	/**

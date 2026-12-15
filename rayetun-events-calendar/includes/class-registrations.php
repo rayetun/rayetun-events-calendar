@@ -228,8 +228,6 @@ class Registrations {
 		add_action( 'template_redirect', array( __CLASS__, 'handle_post' ) );
 		add_action( 'before_delete_post', array( __CLASS__, 'delete_for_event' ) );
 		add_filter( 'rest_prepare_' . Post_Types::EVENT, array( __CLASS__, 'rest_hide_link' ), 10, 2 );
-		add_filter( 'wp_privacy_personal_data_exporters', array( __CLASS__, 'register_exporter' ) );
-		add_filter( 'wp_privacy_personal_data_erasers', array( __CLASS__, 'register_eraser' ) );
 	}
 
 	/**
@@ -607,39 +605,13 @@ class Registrations {
 
 	/**
 	 * Take the lock for one date, so its places are counted and written by
-	 * one booking at a time.
-	 *
-	 * A MySQL named lock where the database has them. Where it has not (the
-	 * SQLite database WordPress Playground uses), an option row stands in:
-	 * adding an option that already exists fails, which is the same promise.
+	 * one booking at a time. See Booking_Lock.
 	 *
 	 * @param string $name Lock name.
 	 * @return bool Whether the lock was taken within five seconds.
 	 */
 	public static function lock( string $name ): bool {
-		global $wpdb;
-
-		$suppress = $wpdb->suppress_errors( true );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- a MySQL named lock, held only while the places are counted and the row written.
-		$got = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 5)', $name ) );
-		$wpdb->suppress_errors( $suppress );
-		if ( null !== $got && '' === (string) $wpdb->last_error ) {
-			return 1 === (int) $got;
-		}
-
-		$option = 'rayec_lock_' . md5( $name );
-		for ( $try = 0; $try < 50; $try++ ) {
-			if ( add_option( $option, time(), '', false ) ) {
-				return true;
-			}
-			// A lock left behind by a request that died is let go after half a minute.
-			if ( (int) get_option( $option ) < time() - 30 ) {
-				delete_option( $option );
-				continue;
-			}
-			usleep( 100000 );
-		}
-		return false;
+		return Booking_Lock::take( $name );
 	}
 
 	/**
@@ -649,15 +621,7 @@ class Registrations {
 	 * @return void
 	 */
 	public static function unlock( string $name ): void {
-		global $wpdb;
-
-		$option = 'rayec_lock_' . md5( $name );
-		if ( false !== get_option( $option, false ) ) {
-			delete_option( $option );
-			return;
-		}
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- releasing the named lock taken above.
-		$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $name ) );
+		Booking_Lock::release( $name );
 	}
 
 	/**
@@ -1034,6 +998,13 @@ class Registrations {
 				$extra['approval'] = 'waiting';
 			}
 			$data = $extra ? wp_json_encode( $extra ) : '';
+
+			// The lock can only have gone where the database has no named
+			// locks and this request has been slow: then the count above may
+			// be out of date, so nothing is written.
+			if ( ! Booking_Lock::still_ours( $lock ) ) {
+				return new WP_Error( 'rayec_rsvp_busy', __( 'A lot of people are registering at once. Please press Register again.', 'rayetun-events-calendar' ) );
+			}
 
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- custom table.
 			$wpdb->insert(
@@ -3040,7 +3011,7 @@ class Registrations {
 		// Access requirements.
 		if ( $event['rsvp']['access'] ) {
 			$html .= '<div class="rayec-field">' . self::label( $event, 'access', __( 'Access requirements', 'rayetun-events-calendar' ), true );
-			$html .= '<p class="' . esc_attr( $hint ) . '" id="' . esc_attr( self::fid( $event, 'access-hint' ) ) . '">' . esc_html__( 'For example step-free access, a sign language interpreter or a quiet space. Only the organiser sees this.', 'rayetun-events-calendar' ) . '</p>';
+			$html .= '<p class="' . esc_attr( $hint ) . '" id="' . esc_attr( self::fid( $event, 'access-hint' ) ) . '">' . esc_html( '' !== Access_Contact::address( $event ) ? __( 'For example step-free access, a sign language interpreter or a quiet space. Only the organiser and the person who arranges access for this event see this.', 'rayetun-events-calendar' ) : __( 'For example step-free access, a sign language interpreter or a quiet space. Only the organiser sees this.', 'rayetun-events-calendar' ) ) . '</p>';
 			$html .= '<textarea id="' . esc_attr( self::fid( $event, 'access' ) ) . '" name="rayec_rsvp_access" rows="2" maxlength="2000" aria-describedby="' . esc_attr( self::fid( $event, 'access-hint' ) ) . '">' . esc_textarea( (string) ( $values['access'] ?? '' ) ) . '</textarea></div>';
 		}
 
@@ -4036,129 +4007,26 @@ class Registrations {
 	 */
 
 	/**
-	 * Register the personal data exporter.
-	 *
-	 * @param array<string, array<string, mixed>> $exporters Exporters.
-	 * @return array<string, array<string, mixed>>
-	 */
-	public static function register_exporter( $exporters ) {
-		$exporters['rayetun-events-calendar'] = array(
-			'exporter_friendly_name' => __( 'Event registrations', 'rayetun-events-calendar' ),
-			'callback'               => array( __CLASS__, 'export' ),
-		);
-		return $exporters;
-	}
-
-	/**
-	 * Register the personal data eraser.
-	 *
-	 * @param array<string, array<string, mixed>> $erasers Erasers.
-	 * @return array<string, array<string, mixed>>
-	 */
-	public static function register_eraser( $erasers ) {
-		$erasers['rayetun-events-calendar'] = array(
-			'eraser_friendly_name' => __( 'Event registrations', 'rayetun-events-calendar' ),
-			'callback'             => array( __CLASS__, 'erase' ),
-		);
-		return $erasers;
-	}
-
-	/**
-	 * Export one person's registrations.
+	 * Export one person's registrations. Kept for anything that called it
+	 * here; the work is in Booking_Privacy.
 	 *
 	 * @param string $email Email address.
 	 * @param int    $page  Page, from 1.
 	 * @return array{data: array<int, array<string, mixed>>, done: bool}
 	 */
 	public static function export( $email, $page = 1 ): array {
-		global $wpdb;
-
-		$per   = 100;
-		$table = $wpdb->prefix . self::TABLE;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table; table name is internal.
-		$rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE email = %s ORDER BY id ASC LIMIT %d OFFSET %d", (string) $email, $per, ( max( 1, (int) $page ) - 1 ) * $per ) );
-
-		$items = array();
-		foreach ( $rows as $row ) {
-			$event   = Event::get( (int) $row->event_id );
-			$title   = $event ? $event['title'] : __( '(deleted event)', 'rayetun-events-calendar' );
-			$items[] = array(
-				'group_id'    => 'rayec-registrations',
-				'group_label' => __( 'Event registrations', 'rayetun-events-calendar' ),
-				'item_id'     => 'rayec-registration-' . (int) $row->id,
-				'data'        => array(
-					array(
-						'name'  => __( 'Event', 'rayetun-events-calendar' ),
-						'value' => $title,
-					),
-					array(
-						'name'  => __( 'Date', 'rayetun-events-calendar' ),
-						'value' => $event ? self::when( $event, (string) $row->occurrence_start ) : (string) $row->occurrence_start,
-					),
-					array(
-						'name'  => __( 'Name', 'rayetun-events-calendar' ),
-						'value' => (string) $row->name,
-					),
-					array(
-						'name'  => __( 'Email', 'rayetun-events-calendar' ),
-						'value' => (string) $row->email,
-					),
-					array(
-						'name'  => __( 'Places', 'rayetun-events-calendar' ),
-						'value' => (string) $row->places,
-					),
-					array(
-						'name'  => __( 'Access requirements', 'rayetun-events-calendar' ),
-						'value' => (string) $row->access_request,
-					),
-					array(
-						'name'  => __( 'Status', 'rayetun-events-calendar' ),
-						'value' => (string) $row->status,
-					),
-					array(
-						'name'  => __( 'Registered', 'rayetun-events-calendar' ),
-						'value' => (string) $row->created_utc . ' UTC',
-					),
-				),
-			);
-		}
-
-		return array(
-			'data' => $items,
-			'done' => count( $rows ) < $per,
-		);
+		return Booking_Privacy::export( $email, $page );
 	}
 
 	/**
-	 * Erase one person's registrations.
-	 *
-	 * The rows stay, so an organiser's numbers still add up, but nothing in
-	 * them can say who the person was.
+	 * Erase one person's registrations. Kept for anything that called it
+	 * here; the work is in Booking_Privacy.
 	 *
 	 * @param string $email Email address.
-	 * @param int    $page  Page, unused: everything is done in one pass.
+	 * @param int    $page  Page.
 	 * @return array{items_removed: int, items_retained: int, messages: string[], done: bool}
 	 */
 	public static function erase( $email, $page = 1 ): array {
-		global $wpdb;
-
-		unset( $page );
-		$table = $wpdb->prefix . self::TABLE;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table; table name is internal.
-		$count = (int) $wpdb->query(
-			$wpdb->prepare(
-				"UPDATE {$table} SET name = %s, email = %s, access_request = '', data = '', token_hash = '', user_id = 0 WHERE email = %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table; table name is internal.
-				wp_privacy_anonymize_data( 'text' ),
-				wp_privacy_anonymize_data( 'email' ),
-				(string) $email
-			)
-		);
-
-		return array(
-			'items_removed'  => $count,
-			'items_retained' => 0,
-			'messages'       => array(),
-			'done'           => true,
-		);
+		return Booking_Privacy::erase( $email, $page );
 	}
 }

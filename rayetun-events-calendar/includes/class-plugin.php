@@ -29,6 +29,8 @@ class Plugin {
 		Event::init();
 		Occurrences::init();
 		Registrations::init();
+		Booking_Privacy::init();
+		Booking_Lock::init();
 		Door_List::init();
 		Check_In::init();
 		My_Bookings::init();
@@ -103,6 +105,8 @@ class Plugin {
 			'rsvp_notify_email' => '',
 			// Who hears about each access request as it comes in; empty sends none of its own.
 			'access_contact'    => '',
+			// Days after its date an access request is cleared; 0 keeps it.
+			'access_forget'     => 0,
 			// "designed": HTML and plain text together; "plain": the text alone.
 			'email_style'       => 'designed',
 			'booking_layout'    => 'card',
@@ -206,6 +210,10 @@ class Plugin {
 		if ( isset( $input['access_contact'] ) ) {
 			$contact                   = sanitize_email( (string) $input['access_contact'] );
 			$current['access_contact'] = is_email( $contact ) ? $contact : '';
+		}
+		if ( isset( $input['access_forget'] ) ) {
+			$days                     = (int) $input['access_forget'];
+			$current['access_forget'] = in_array( $days, Booking_Privacy::FORGET_AFTER, true ) ? $days : 0;
 		}
 
 		if ( isset( $input['closed_dates'] ) && is_array( $input['closed_dates'] ) ) {

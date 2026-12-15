@@ -38,6 +38,11 @@ class Site_Health {
 	const LATE = HOUR_IN_SECONDS;
 
 	/**
+	 * When each of our scheduled tasks last finished.
+	 */
+	const RUNS = 'rayec_task_runs';
+
+	/**
 	 * The kind of email being sent right now, or empty.
 	 *
 	 * @var string
@@ -53,6 +58,40 @@ class Site_Health {
 		add_filter( 'site_status_tests', array( __CLASS__, 'tests' ) );
 		add_filter( 'debug_information', array( __CLASS__, 'debug_information' ) );
 		add_action( 'wp_mail_failed', array( __CLASS__, 'failed' ) );
+		// Last of all on each task, so the time is when it finished.
+		foreach ( self::task_hooks() as $hook ) {
+			add_action( $hook, array( __CLASS__, 'finished' ), PHP_INT_MAX, 0 );
+		}
+	}
+
+	/**
+	 * Note that one of our scheduled tasks has just finished.
+	 *
+	 * @return void
+	 */
+	public static function finished(): void {
+		$hook = (string) current_action();
+		$runs = get_option( self::RUNS, array() );
+		$runs = is_array( $runs ) ? $runs : array();
+		if ( '' !== $hook ) {
+			$runs[ $hook ] = time();
+			update_option( self::RUNS, $runs, false );
+		}
+	}
+
+	/**
+	 * When each task last finished, by what it does: the latest of its hooks.
+	 *
+	 * @return array<string, int> Label => time, 0 for never.
+	 */
+	public static function last_runs(): array {
+		$runs = get_option( self::RUNS, array() );
+		$runs = is_array( $runs ) ? $runs : array();
+		$out  = array();
+		foreach ( self::tasks() as $hook => $label ) {
+			$out[ $label ] = max( $out[ $label ] ?? 0, (int) ( $runs[ $hook ] ?? 0 ) );
+		}
+		return $out;
 	}
 
 	/**
@@ -186,7 +225,7 @@ class Site_Health {
 	 * @return array<string, string>
 	 */
 	public static function tasks(): array {
-		return array(
+		$labels = array(
 			Reminders::HOOK             => __( 'reminder emails', 'rayetun-events-calendar' ),
 			Reminders::HOOK . '_more'   => __( 'reminder emails', 'rayetun-events-calendar' ),
 			Registrations::NOTICE_HOOK  => __( 'emails about cancelled or moved events', 'rayetun-events-calendar' ),
@@ -195,6 +234,26 @@ class Site_Health {
 			Installer::CRON_HOOK        => __( 'adding the next dates of repeating events', 'rayetun-events-calendar' ),
 			Occurrences::BATCH_HOOK     => __( 'adding the next dates of repeating events', 'rayetun-events-calendar' ),
 			'rayec_build_map'           => __( 'venue map pictures', 'rayetun-events-calendar' ),
+		);
+		return array_intersect_key( $labels, array_flip( self::task_hooks() ) );
+	}
+
+	/**
+	 * Our scheduled tasks' hook names, without words: safe to read before
+	 * translations load.
+	 *
+	 * @return string[]
+	 */
+	public static function task_hooks(): array {
+		return array(
+			Reminders::HOOK,
+			Reminders::HOOK . '_more',
+			Registrations::NOTICE_HOOK,
+			Registrations::MESSAGE_HOOK,
+			Subscriptions::HOOK,
+			Installer::CRON_HOOK,
+			Occurrences::BATCH_HOOK,
+			'rayec_build_map',
 		);
 	}
 
@@ -438,6 +497,17 @@ class Site_Health {
 				'late_tasks'    => array(
 					'label' => __( 'Late scheduled tasks', 'rayetun-events-calendar' ),
 					'value' => $late ? implode( ', ', wp_list_pluck( $late, 'hook' ) ) : __( 'None', 'rayetun-events-calendar' ),
+				),
+				'last_runs'     => array(
+					'label' => __( 'Scheduled tasks last finished', 'rayetun-events-calendar' ),
+					'value' => implode(
+						'; ',
+						array_map(
+							static fn( $label, $time ) => $label . ': ' . ( $time ? gmdate( 'Y-m-d H:i', $time ) . ' UTC' : __( 'not yet', 'rayetun-events-calendar' ) ),
+							array_keys( self::last_runs() ),
+							self::last_runs()
+						)
+					),
 				),
 			),
 		);

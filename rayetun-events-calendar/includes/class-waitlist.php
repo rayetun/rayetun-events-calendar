@@ -204,6 +204,9 @@ class Waitlist {
 			$left  = (int) $event['rsvp']['capacity'] - (int) $taken[ $start ];
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom table.
 			$line = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE event_id = %d AND occurrence_start = %s AND status = %s ORDER BY id ASC LIMIT 50', $table, $event_id, $start, 'waitlisted' ) );
+			if ( ! Booking_Lock::still_ours( $lock ) ) {
+				$line = array(); // Too slow to trust the count: the next look moves them.
+			}
 			foreach ( $line as $row ) {
 				if ( (int) $row->places > $left ) {
 					break; // First come, first served: nobody jumps the queue.

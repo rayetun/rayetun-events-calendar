@@ -2894,6 +2894,16 @@ p.rayec-import__note {
 	line-height: 1.5;
 }
 
+/* Something that will stop bookings working: the warning colour, not the soft one. */
+.rayec-setup__health {
+	border-color: var(--rayec-amber);
+	box-shadow: inset 3px 0 0 var(--rayec-amber);
+}
+
+.rayec-setup__health p + p {
+	margin-top: 6px;
+}
+
 .rayec-setup__title {
 	margin: 0 0 6px;
 	color: var(--rayec-text);

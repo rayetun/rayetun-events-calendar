@@ -111,6 +111,8 @@ class Onboarding {
 			'events'   => (int) ( $events->publish ?? 0 ) + (int) ( $events->draft ?? 0 ) + (int) ( $events->pending ?? 0 ),
 			'page'     => (bool) Rest::calendar_page_id(),
 			'found'    => $found,
+			// Email or scheduled tasks not working: worth knowing before the first booking.
+			'health'   => current_user_can( 'manage_options' ) ? Site_Health::warnings() : array(),
 			'settings' => array(
 				'default_view'   => (string) Plugin::setting( 'default_view' ),
 				'week_starts_on' => (int) Plugin::setting( 'week_starts_on' ),

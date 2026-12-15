@@ -18,6 +18,40 @@ const LABELS = {
 };
 
 /**
+ * "4 events, 1 venue and 2 organizers".
+ *
+ * @param {number} events     Events.
+ * @param {number} venues     Venues.
+ * @param {number} organizers Organizers.
+ * @return {string} The three, in words.
+ */
+const counted = ( events, venues, organizers ) =>
+	sprintf(
+		/* translators: 1: "5 events", 2: "1 venue", 3: "2 organizers". */
+		__( '%1$s, %2$s and %3$s', 'rayetun-events-calendar' ),
+		sprintf(
+			/* translators: %d: number of events. */
+			_n( '%d event', '%d events', events, 'rayetun-events-calendar' ),
+			events
+		),
+		sprintf(
+			/* translators: %d: number of venues. */
+			_n( '%d venue', '%d venues', venues, 'rayetun-events-calendar' ),
+			venues
+		),
+		sprintf(
+			/* translators: %d: number of organizers. */
+			_n(
+				'%d organizer',
+				'%d organizers',
+				organizers,
+				'rayetun-events-calendar'
+			),
+			organizers
+		)
+	);
+
+/**
  * Moving a site over from The Events Calendar.
  *
  * Shown only when there is something of theirs to move. Their content is read
@@ -31,6 +65,7 @@ export default function Migrate() {
 	const [ error, setError ] = useState( '' );
 	const [ progress, setProgress ] = useState( null );
 	const [ confirmUndo, setConfirmUndo ] = useState( false );
+	const [ bookedToo, setBookedToo ] = useState( false );
 	const [ options, setOptions ] = useState( {
 		post_status: 'draft',
 		keep_status: true,
@@ -71,7 +106,14 @@ export default function Migrate() {
 	const migrate = () => {
 		setBusy( 'run' );
 		setError( '' );
-		setProgress( { added: 0, updated: 0, skipped: 0, failed: [], done: 0, more: true } );
+		setProgress( {
+			added: 0,
+			updated: 0,
+			skipped: 0,
+			failed: [],
+			done: 0,
+			more: true,
+		} );
 		runBatch( 0, { added: 0, updated: 0, skipped: 0, failed: [] } )
 			.then( ( total ) => {
 				setPlan( null );
@@ -94,26 +136,53 @@ export default function Migrate() {
 			.finally( () => setBusy( '' ) );
 	};
 
+	// In batches too: a big calendar is moved to the bin a hundred at a time.
+	const undoBatch = () =>
+		api
+			.post( '/migrate/undo', { confirm: 'undo', booked_too: bookedToo } )
+			.then( ( result ) => ( result.more ? undoBatch() : result ) );
+
 	const undo = () => {
 		setBusy( 'undo' );
 		setError( '' );
 		setConfirmUndo( false );
-		api.post( '/migrate/undo', { confirm: 'undo' } )
+		undoBatch()
 			.then( ( result ) => {
 				setProgress( null );
 				setPlan( null );
-				notify(
-					sprintf(
-						/* translators: %d: number of things removed. */
-						_n(
-							'%d thing removed. Nothing of The Events Calendar’s was touched.',
-							'%d things removed. Nothing of The Events Calendar’s was touched.',
-							result.removed,
+				setBookedToo( false );
+				let message = result.removed
+					? sprintf(
+							/* translators: %s: "4 events, 1 venue and 1 organizer". */
+							__(
+								'%s moved to the bin. Nobody was emailed.',
+								'rayetun-events-calendar'
+							),
+							counted(
+								result.events,
+								result.venues,
+								result.organizers
+							)
+					  )
+					: __(
+							'Nothing was left to undo.',
 							'rayetun-events-calendar'
-						),
-						result.removed
-					)
-				);
+					  );
+				if ( result.kept ) {
+					message +=
+						' ' +
+						sprintf(
+							/* translators: %d: number of events kept. */
+							_n(
+								'%d event with bookings was kept.',
+								'%d events with bookings were kept.',
+								result.kept,
+								'rayetun-events-calendar'
+							),
+							result.kept
+						);
+				}
+				notify( message );
 				refresh();
 				return api.get( '/migrate' ).then( setScan );
 			} )
@@ -121,7 +190,15 @@ export default function Migrate() {
 			.finally( () => setBusy( '' ) );
 	};
 
-	const done = scan.last_run && scan.migrated > 0;
+	const made = scan.undo || {
+		events: 0,
+		venues: 0,
+		organizers: 0,
+		booked_events: 0,
+		booked_people: 0,
+	};
+	const done = made.events + made.venues + made.organizers > 0;
+	const undone = scan.undone;
 
 	return (
 		<Panel
@@ -132,41 +209,9 @@ export default function Migrate() {
 		>
 			<p className="rayec-import__counts">
 				{ sprintf(
-					/* translators: 1: "5 events", 2: "1 venue", 3: "2 organizers". */
-					__(
-						'Found %1$s, %2$s and %3$s.',
-						'rayetun-events-calendar'
-					),
-					sprintf(
-						/* translators: %d: number of events. */
-						_n(
-							'%d event',
-							'%d events',
-							scan.events,
-							'rayetun-events-calendar'
-						),
-						scan.events
-					),
-					sprintf(
-						/* translators: %d: number of venues. */
-						_n(
-							'%d venue',
-							'%d venues',
-							scan.venues,
-							'rayetun-events-calendar'
-						),
-						scan.venues
-					),
-					sprintf(
-						/* translators: %d: number of organizers. */
-						_n(
-							'%d organizer',
-							'%d organizers',
-							scan.organizers,
-							'rayetun-events-calendar'
-						),
-						scan.organizers
-					)
+					/* translators: %s: "5 events, 1 venue and 2 organizers". */
+					__( 'Found %s.', 'rayetun-events-calendar' ),
+					counted( scan.events, scan.venues, scan.organizers )
 				) }
 				{ scan.migrated > 0 &&
 					' ' +
@@ -186,6 +231,42 @@ export default function Migrate() {
 					'rayetun-events-calendar'
 				) }
 			</p>
+
+			{ undone && (
+				<p className="rayec-import__note">
+					{ sprintf(
+						/* translators: 1: a date and time, 2: a person's name, 3: "4 events, 1 venue and 1 organizer". */
+						__(
+							'Undone on %1$s by %2$s: %3$s moved to the bin.',
+							'rayetun-events-calendar'
+						),
+						undone.when,
+						undone.name ||
+							__( 'someone', 'rayetun-events-calendar' ),
+						counted(
+							undone.events,
+							undone.venues,
+							undone.organizers
+						)
+					) }
+					{ undone.kept > 0 &&
+						' ' +
+							sprintf(
+								/* translators: %d: number of events kept. */
+								_n(
+									'%d event was kept because people are booked on it.',
+									'%d events were kept because people are booked on them.',
+									undone.kept,
+									'rayetun-events-calendar'
+								),
+								undone.kept
+							) }{ ' ' }
+					{ __(
+						'Anything in the bin can be restored, with its bookings.',
+						'rayetun-events-calendar'
+					) }
+				</p>
+			) }
 
 			{ error && <ErrorNote message={ error } /> }
 
@@ -245,7 +326,10 @@ export default function Migrate() {
 			</div>
 
 			{ progress && (
-				<Notice status={ progress.more ? 'info' : 'success' } isDismissible={ false }>
+				<Notice
+					status={ progress.more ? 'info' : 'success' }
+					isDismissible={ false }
+				>
 					<p>
 						{ progress.more
 							? sprintf(
@@ -287,7 +371,10 @@ export default function Migrate() {
 					disabled={ !! busy }
 					onClick={ readPlan }
 				>
-					{ __( 'Show me what would happen', 'rayetun-events-calendar' ) }
+					{ __(
+						'Show me what would happen',
+						'rayetun-events-calendar'
+					) }
 				</Button>
 				<Button
 					variant="primary"
@@ -307,7 +394,10 @@ export default function Migrate() {
 						disabled={ !! busy }
 						onClick={ () => setConfirmUndo( true ) }
 					>
-						{ __( 'Undo the migration', 'rayetun-events-calendar' ) }
+						{ __(
+							'Undo the migration',
+							'rayetun-events-calendar'
+						) }
 					</Button>
 				) }
 			</div>
@@ -379,12 +469,60 @@ export default function Migrate() {
 						'Undo the migration?',
 						'rayetun-events-calendar'
 					) }
-					onRequestClose={ () => setConfirmUndo( false ) }
+					onRequestClose={ () => {
+						setConfirmUndo( false );
+						setBookedToo( false );
+					} }
 					size="small"
 				>
 					<p>
+						{ sprintf(
+							/* translators: %s: "4 events, 1 venue and 1 organizer". */
+							__(
+								'This moves what the migration made here to the bin: %s. The Events Calendar’s own content is not touched, and nobody is emailed.',
+								'rayetun-events-calendar'
+							),
+							counted( made.events, made.venues, made.organizers )
+						) }
+					</p>
+					{ made.booked_events > 0 && (
+						<>
+							<p>
+								{ sprintf(
+									/* translators: 1: number of people, 2: "2 of these events". */
+									_n(
+										'%1$d person is booked on coming dates of %2$s. Those events stay where they are unless you tick the box.',
+										'%1$d people are booked on coming dates of %2$s. Those events stay where they are unless you tick the box.',
+										made.booked_people,
+										'rayetun-events-calendar'
+									),
+									made.booked_people,
+									sprintf(
+										/* translators: %d: number of events. */
+										_n(
+											'%d of these events',
+											'%d of these events',
+											made.booked_events,
+											'rayetun-events-calendar'
+										),
+										made.booked_events
+									)
+								) }
+							</p>
+							<CheckboxControl
+								__nextHasNoMarginBottom
+								label={ __(
+									'Move the events with bookings to the bin too',
+									'rayetun-events-calendar'
+								) }
+								checked={ bookedToo }
+								onChange={ setBookedToo }
+							/>
+						</>
+					) }
+					<p className="rayec-import__note">
 						{ __(
-							'This deletes the events, venues and organizers this migration made here, and nothing else. Anything you have written since will go with them. The Events Calendar’s own content is not touched.',
+							'Anything in the bin can be restored, with its bookings, and anything you have written since comes back with it.',
 							'rayetun-events-calendar'
 						) }
 					</p>
@@ -403,7 +541,7 @@ export default function Migrate() {
 							onClick={ undo }
 						>
 							{ __(
-								'Yes, undo it',
+								'Move them to the bin',
 								'rayetun-events-calendar'
 							) }
 						</Button>

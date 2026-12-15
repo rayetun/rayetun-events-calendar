@@ -16,18 +16,23 @@ wp_clear_scheduled_hook( 'rayec_extend_occurrences_batch' );
 wp_clear_scheduled_hook( 'rayec_sync_feeds' );
 wp_clear_scheduled_hook( 'rayec_send_reminders' );
 wp_clear_scheduled_hook( 'rayec_send_reminders_more' );
+wp_clear_scheduled_hook( 'rayec_forget_access_requests' );
 // Emails still waiting to go: the plugin that would send them is leaving.
 wp_unschedule_hook( 'rayec_tell_registrants' );
 wp_unschedule_hook( 'rayec_send_message' );
 wp_unschedule_hook( 'rayec_waitlist_retry' );
 delete_option( 'rayec_message_queue' );
+delete_option( 'rayec_task_runs' );
 delete_transient( 'rayec_calendar_page' );
+
+// The rows that stand in for booking locks where the database has no named locks.
+global $wpdb;
+// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-off cleanup on uninstall.
+$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE option_name LIKE %s', $wpdb->options, $wpdb->esc_like( 'rayec_lock_' ) . '%' ) );
 
 if ( empty( $rayec_settings['delete_data'] ) ) {
 	return;
 }
-
-global $wpdb;
 
 $rayec_posts = get_posts(
 	array(
@@ -80,4 +85,5 @@ delete_option( 'rayec_db_version' );
 delete_option( 'rayec_flush_rewrite' );
 delete_option( 'rayec_feeds' );
 delete_option( 'rayec_migration' );
+delete_option( 'rayec_migration_undone' );
 delete_option( 'rayec_mail_log' );

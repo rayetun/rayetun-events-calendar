@@ -43,6 +43,8 @@ npm start            # watch
 npm test                        # PHPUnit
 php tests/run.php               # the same suites where PHPUnit is not installed
 php tests/bench.php <wordpress> # seed, measure, remove
+php tests/<name>-check.php <wordpress>    # live checks on a real site; each tidies up after itself
+php tests/load-check.php <wordpress> 16 5 # sixteen people racing for five places, with each kind of lock
 ```
 
 Coding standards are checked with PHPCS against the `WordPress` standard

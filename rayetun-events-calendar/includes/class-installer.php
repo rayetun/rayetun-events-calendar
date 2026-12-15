@@ -43,6 +43,7 @@ class Installer {
 		wp_clear_scheduled_hook( Occurrences::BATCH_HOOK );
 		wp_clear_scheduled_hook( Reminders::HOOK );
 		wp_clear_scheduled_hook( Reminders::HOOK . '_more' );
+		wp_clear_scheduled_hook( 'rayec_forget_access_requests' );
 		flush_rewrite_rules();
 	}
 
