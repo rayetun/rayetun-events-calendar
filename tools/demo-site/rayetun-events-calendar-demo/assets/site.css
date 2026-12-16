@@ -1,0 +1,981 @@
+/*
+ * events-calendar.rayetun.com
+ *
+ * The plugin's banner colours: Evergreen for the brand, Amber for the one
+ * action that matters, Mint for quiet emphasis. Jost for headings (the
+ * banner's face), Atkinson Hyperlegible Next for reading. The bold move is
+ * the live calendar, framed as a site window, lying across the hero's edge;
+ * everything else is calm, aligned to one grid and one spacing scale.
+ *
+ * Motion: the hero calendar settles in once. Everything else moves only in
+ * answer to the visitor (hover, open, scroll), and nothing moves under
+ * prefers-reduced-motion.
+ */
+
+/* Tokens ------------------------------------------------------------------ */
+body.rayecdemo {
+	--ec-evergreen: #083f3a;
+	--ec-deep: #052b27;
+	--ec-deeper: #03201d;
+	--ec-ink: #0c2a26;
+	--ec-muted: #4b625e;
+	--ec-fog: #f2f6f5;
+	--ec-line: #dfe8e5;
+	--ec-line-strong: #c4d4cf;
+	--ec-mint: #a7e8d8;
+	--ec-mint-soft: #e2f5f0;
+	--ec-amber: #f8c25c;
+	--ec-amber-hover: #ffd27e;
+	--ec-on-dark: #f2f6f5;
+	--ec-muted-dark: #b9cec9;
+	--ec-line-dark: rgb(167 232 216 / 0.16);
+
+	--ec-display: "Jost", "Atkinson Hyperlegible Next", system-ui, sans-serif;
+	--ec-text: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+	--ec-gutter: clamp(1.25rem, 4.5vw, 3rem);
+	--ec-band-y: clamp(5rem, 9vw, 8rem);
+	--ec-head-gap: clamp(2.5rem, 5vw, 4rem);
+	--ec-r-sm: 12px;
+	--ec-r: 18px;
+	--ec-r-lg: 26px;
+	--ec-shadow: 0 1px 2px rgb(5 43 39 / 0.05), 0 10px 28px -14px rgb(5 43 39 / 0.16);
+	--ec-shadow-lg: 0 2px 6px rgb(5 43 39 / 0.05), 0 36px 72px -32px rgb(5 43 39 / 0.34);
+	--ec-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+	--ec-week: repeating-linear-gradient(90deg, transparent 0, transparent calc(100% / 7 - 1px), rgb(167 232 216 / 0.075) calc(100% / 7 - 1px), rgb(167 232 216 / 0.075) calc(100% / 7));
+
+	background: #fff;
+	color: var(--ec-ink);
+	font-family: var(--ec-text);
+	font-size: 1.125rem;
+	line-height: 1.65;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+html:has(body.rayecdemo) { scroll-padding-top: 6rem; }
+
+body.rayecdemo :where(h1, h2, h3, h4, .wp-block-site-title, .wp-block-post-title) {
+	font-family: var(--ec-display);
+	color: inherit;
+	font-weight: 500;
+	letter-spacing: -0.02em;
+	text-wrap: balance;
+}
+body.rayecdemo :where(h3, h4) { font-weight: 600; letter-spacing: -0.01em; }
+body.rayecdemo :where(p, li, td, summary, figcaption) { text-wrap: pretty; }
+body.rayecdemo :where(button, input, select, textarea, .wp-block-navigation) { font-family: var(--ec-text); }
+body.rayecdemo :where(code, kbd) {
+	font-size: 0.875em;
+	background: rgb(8 63 58 / 0.07);
+	border-radius: 6px;
+	padding: 0.1em 0.38em;
+}
+body.rayecdemo kbd { border: 1px solid var(--ec-line); border-bottom-width: 2px; }
+
+:where(body.rayecdemo) a { color: var(--ec-evergreen); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+:where(body.rayecdemo) a:hover { text-decoration-thickness: 2px; }
+
+/* Focus: an ink ring with an amber halo on light ground, amber on dark. */
+body.rayecdemo :is(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
+	outline: 3px solid var(--ec-ink);
+	outline-offset: 2px;
+	box-shadow: 0 0 0 6px var(--ec-amber);
+	border-radius: 6px;
+}
+body.rayecdemo :is(.is-dark, .ec-footer, .ec-pagehead) :is(a, button, summary, input):focus-visible {
+	outline-color: var(--ec-amber);
+	box-shadow: none;
+}
+
+/* Buttons ----------------------------------------------------------------- */
+body.rayecdemo .wp-block-button__link,
+body.rayecdemo .wp-element-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	min-height: 3.125rem;
+	padding: 0.8rem 1.45rem;
+	border: 1.5px solid var(--ec-evergreen);
+	border-radius: var(--ec-r-sm);
+	background: var(--ec-evergreen);
+	color: #fff;
+	font-family: var(--ec-display);
+	font-size: 1.0625rem;
+	font-weight: 500;
+	line-height: 1.2;
+	letter-spacing: 0;
+	text-decoration: none;
+	transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+body.rayecdemo .wp-block-button__link:hover { background: var(--ec-deep); border-color: var(--ec-deep); color: #fff; }
+body.rayecdemo .is-style-outline > .wp-block-button__link {
+	background: transparent;
+	color: var(--ec-ink);
+	border-color: var(--ec-line-strong);
+}
+body.rayecdemo .is-style-outline > .wp-block-button__link:hover { background: var(--ec-fog); border-color: var(--ec-ink); color: var(--ec-ink); }
+body.rayecdemo :is(.is-dark, .ec-footer) .ec-btn-primary > .wp-block-button__link {
+	background: var(--ec-amber);
+	border-color: var(--ec-amber);
+	color: var(--ec-deeper);
+}
+body.rayecdemo :is(.is-dark, .ec-footer) .ec-btn-primary > .wp-block-button__link:hover { background: var(--ec-amber-hover); border-color: var(--ec-amber-hover); }
+body.rayecdemo :is(.is-dark, .ec-footer) .ec-btn-ghost > .wp-block-button__link { color: #fff; border-color: rgb(242 246 245 / 0.4); }
+body.rayecdemo :is(.is-dark, .ec-footer) .ec-btn-ghost > .wp-block-button__link:hover { background: rgb(242 246 245 / 0.1); border-color: #fff; }
+
+body.rayecdemo .wp-block-buttons.ec-actions { gap: 0.75rem; margin-top: 2.25rem; }
+body.rayecdemo .wp-block-buttons.ec-actions--center { justify-content: center; }
+body.rayecdemo .wp-block-buttons.ec-actions--end { justify-content: flex-end; margin-top: 0; }
+
+/* Header: sticky, quiet until the page moves under it. ---------------------- */
+body.rayecdemo .wp-site-blocks > header.wp-block-template-part {
+	position: sticky;
+	top: var(--wp-admin--admin-bar--height, 0px);
+	z-index: 50;
+	margin: 0;
+}
+body.rayecdemo .ec-header {
+	margin: 0;
+	padding: 0.85rem var(--ec-gutter);
+	background: rgb(255 255 255 / 0.88);
+	-webkit-backdrop-filter: saturate(1.6) blur(14px);
+	backdrop-filter: saturate(1.6) blur(14px);
+	border-bottom: 1px solid transparent;
+	transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+body.rayecdemo.is-scrolled .ec-header { border-bottom-color: var(--ec-line); box-shadow: 0 6px 24px -18px rgb(5 43 39 / 0.35); }
+body.rayecdemo .ec-header__row { gap: 1.5rem; }
+body.rayecdemo .ec-brand { gap: 0.7rem; min-width: 0; }
+body.rayecdemo .ec-brand .wp-block-site-logo img { display: block; border-radius: 10px; }
+body.rayecdemo .ec-brand .wp-block-site-title {
+	margin: 0;
+	font-size: 1.0625rem;
+	font-weight: 600;
+	line-height: 1.2;
+	letter-spacing: -0.01em;
+}
+body.rayecdemo .ec-brand .wp-block-site-title a { color: var(--ec-ink); text-decoration: none; }
+body.rayecdemo .ec-menu { gap: 1.75rem; }
+body.rayecdemo .ec-menu .wp-block-navigation { gap: 1.75rem; font-size: 1rem; }
+body.rayecdemo .ec-menu .wp-block-navigation-item__content {
+	padding: 0.4rem 0;
+	color: var(--ec-muted);
+	text-decoration: none;
+	transition: color 0.15s ease;
+}
+body.rayecdemo .ec-menu .wp-block-navigation-item__content:hover,
+body.rayecdemo .ec-menu .current-menu-item > .wp-block-navigation-item__content { color: var(--ec-ink); }
+body.rayecdemo .ec-menu .current-menu-item > .wp-block-navigation-item__content { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.45em; }
+body.rayecdemo .ec-header-cta .wp-block-button__link { min-height: 2.6rem; padding: 0.5rem 1.05rem; font-size: 0.975rem; }
+@media (max-width: 1080px) {
+	body.rayecdemo .ec-brand .wp-block-site-title { max-width: 15ch; font-size: 0.975rem; }
+	body.rayecdemo .ec-menu .wp-block-navigation { gap: 1.25rem; }
+}
+@media (max-width: 599px) {
+	body.rayecdemo .ec-header-cta { display: none; }
+	body.rayecdemo .ec-menu { gap: 0.5rem; }
+}
+
+/* The phone menu: the site's green, with large type set left. */
+body.rayecdemo .ec-menu .ec-nav-get { display: none; }
+body.rayecdemo .ec-menu .wp-block-navigation__responsive-container.is-menu-open {
+	padding: 1.25rem var(--ec-gutter) 2rem;
+	background: var(--ec-deep) !important;
+	color: #fff !important;
+}
+body.rayecdemo .ec-menu .is-menu-open .wp-block-navigation__responsive-container-close { top: 1.25rem; right: var(--ec-gutter); color: #fff; }
+body.rayecdemo .ec-menu .is-menu-open .wp-block-navigation__responsive-container-content { align-items: flex-start !important; padding-top: 3.5rem; }
+body.rayecdemo .ec-menu .is-menu-open .wp-block-navigation__container { align-items: flex-start !important; gap: 0 !important; width: 100%; }
+body.rayecdemo .ec-menu .is-menu-open .wp-block-navigation-item { width: 100%; align-items: flex-start !important; border-bottom: 1px solid rgb(255 255 255 / 0.12); }
+body.rayecdemo .ec-menu .is-menu-open .wp-block-navigation-item__content {
+	display: block;
+	width: 100%;
+	padding: 0.9rem 0 !important;
+	color: #fff !important;
+	font-family: var(--ec-display);
+	font-size: 1.625rem;
+	font-weight: 500;
+	letter-spacing: -0.015em;
+	text-align: left;
+	text-decoration: none !important;
+}
+body.rayecdemo .ec-menu .is-menu-open .ec-nav-get { display: block; margin-top: 1.75rem; border-bottom: 0; text-align: left; }
+body.rayecdemo .ec-menu .is-menu-open .ec-nav-get .wp-block-navigation-item__content {
+	display: inline-block;
+	width: auto;
+	padding: 0.75rem 1.4rem !important;
+	border-radius: var(--ec-r-sm);
+	background: var(--ec-amber);
+	color: var(--ec-deeper) !important;
+	font-size: 1.125rem;
+}
+
+/* Bands ------------------------------------------------------------------- */
+body.rayecdemo .wp-site-blocks > main,
+body.rayecdemo main > .wp-block-group.alignfull,
+body.rayecdemo .entry-content { margin-top: 0; }
+body.rayecdemo .wp-site-blocks > footer.wp-block-template-part { margin-top: 0; }
+body.rayecdemo .ec-band {
+	position: relative;
+	margin-top: 0 !important;
+	margin-bottom: 0 !important;
+	padding: var(--ec-band-y) var(--ec-gutter);
+}
+body.rayecdemo .ec-band.is-tint { background: var(--ec-fog); }
+body.rayecdemo .ec-band.is-dark { background: var(--ec-deep); color: var(--ec-on-dark); }
+body.rayecdemo .ec-band.is-dark :where(p, li, figcaption):not(.ec-hero__stage *) > a:not(.wp-element-button) { color: var(--ec-mint); }
+body.rayecdemo .ec-band.is-compact { padding-top: clamp(3rem, 6vw, 4.5rem); padding-bottom: clamp(3rem, 6vw, 4.5rem); }
+body.rayecdemo .ec-band.is-flush { padding-top: 0; }
+body.rayecdemo .ec-band > * + * { margin-top: var(--ec-head-gap); }
+
+/* Section heads ----------------------------------------------------------- */
+body.rayecdemo .ec-head > * { margin: 0; }
+body.rayecdemo .ec-head > * + * { margin-top: 1.1rem; }
+body.rayecdemo h2.ec-title {
+	max-width: 17ch;
+	font-size: clamp(2.125rem, 1.35rem + 2.7vw, 3.5rem);
+	line-height: 1.04;
+	letter-spacing: -0.032em;
+}
+body.rayecdemo h2.ec-title--small { font-size: clamp(1.75rem, 1.3rem + 1.4vw, 2.375rem); max-width: none; }
+body.rayecdemo .ec-intro {
+	max-width: 54ch;
+	color: var(--ec-muted);
+	font-size: clamp(1.125rem, 1.05rem + 0.35vw, 1.3125rem);
+	line-height: 1.55;
+}
+body.rayecdemo .is-dark .ec-intro { color: var(--ec-muted-dark); }
+body.rayecdemo .ec-head--split {
+	display: grid;
+	grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+	gap: 1.25rem clamp(2rem, 6vw, 6rem);
+	align-items: end;
+}
+body.rayecdemo .ec-head--split > * + * { margin-top: 0; }
+body.rayecdemo .ec-head--split .ec-intro { justify-self: end; max-width: 46ch; }
+body.rayecdemo .ec-head--center { text-align: center; }
+body.rayecdemo .ec-head--center > * { margin-left: auto; margin-right: auto; }
+body.rayecdemo h3.ec-subtitle { margin: 0 0 0.5rem; font-size: 1.375rem; line-height: 1.25; }
+body.rayecdemo .ec-aside { margin-top: 1.75rem; color: var(--ec-muted); font-size: 1rem; }
+@media (max-width: 781px) {
+	body.rayecdemo .ec-head--split { grid-template-columns: 1fr; }
+	body.rayecdemo .ec-head--split .ec-intro { justify-self: start; }
+}
+
+/* Columns and grids ------------------------------------------------------- */
+body.rayecdemo .wp-block-columns.ec-split { gap: clamp(2.5rem, 6vw, 6rem); align-items: flex-start; }
+body.rayecdemo .wp-block-columns.ec-split--center { align-items: center; }
+body.rayecdemo .wp-block-columns.ec-pair { gap: clamp(1.5rem, 3vw, 2.5rem); }
+body.rayecdemo .wp-block-column > * { margin-top: 0; }
+body.rayecdemo .wp-block-column > * + * { margin-top: 1.25rem; }
+@media (max-width: 781px) {
+	body.rayecdemo .ec-split--flip > .wp-block-column:first-child { order: 2; }
+}
+
+body.rayecdemo .ec-grid { display: grid; gap: clamp(1.25rem, 2.5vw, 2rem); }
+body.rayecdemo .ec-grid > * { margin: 0 !important; }
+body.rayecdemo .ec-grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+body.rayecdemo .ec-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 960px) {
+	body.rayecdemo .ec-grid--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+	body.rayecdemo :is(.ec-grid--2, .ec-grid--3) { grid-template-columns: 1fr; }
+}
+
+/* Cards ------------------------------------------------------------------- */
+body.rayecdemo .ec-card { position: relative; }
+body.rayecdemo .ec-card > * { margin: 0; }
+body.rayecdemo .ec-card__title { font-size: 1.3125rem; line-height: 1.25; }
+body.rayecdemo .ec-card__title a { color: var(--ec-ink); text-decoration: none; }
+body.rayecdemo .ec-card__text { margin-top: 0.5rem; color: var(--ec-muted); font-size: 1.0125rem; line-height: 1.55; }
+/* The heading's link covers the card; the ring goes round the whole card. */
+body.rayecdemo .ec-card.has-link .ec-card__title a::after { content: ""; position: absolute; inset: 0; border-radius: var(--ec-r); }
+body.rayecdemo .ec-card.has-link .ec-card__title a:focus-visible { outline: 0; box-shadow: none; }
+body.rayecdemo .ec-card.has-link:has(a:focus-visible) { outline: 3px solid var(--ec-ink); outline-offset: 6px; border-radius: var(--ec-r); box-shadow: 0 0 0 9px var(--ec-amber); }
+body.rayecdemo .ec-card.has-link:hover .ec-card__title a { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.18em; }
+
+body.rayecdemo .ec-card--photo .ec-card__media { overflow: hidden; border-radius: var(--ec-r); background: var(--ec-fog); }
+body.rayecdemo .ec-card--photo .ec-card__media img {
+	display: block;
+	width: 100%;
+	aspect-ratio: 4 / 3;
+	height: auto;
+	object-fit: cover;
+	transition: transform 0.6s var(--ec-ease);
+}
+body.rayecdemo .ec-card--photo:hover .ec-card__media img { transform: scale(1.035); }
+body.rayecdemo .ec-card--photo .ec-card__title { margin-top: 1.15rem; }
+body.rayecdemo .ec-grid:has(> .ec-card--photo) { row-gap: clamp(2.25rem, 4vw, 3.25rem); }
+
+body.rayecdemo .ec-card__icon {
+	display: grid;
+	place-items: center;
+	width: 2.875rem;
+	height: 2.875rem;
+	border-radius: 13px;
+	background: var(--ec-mint-soft);
+	color: var(--ec-evergreen);
+}
+body.rayecdemo .ec-card__icon .ec-icon { width: 1.5rem; height: 1.5rem; }
+body.rayecdemo .ec-card__icon + .ec-card__title { margin-top: 1.25rem; }
+
+body.rayecdemo .ec-card--feature { padding: clamp(1.5rem, 2.5vw, 2rem); border-radius: var(--ec-r); background: var(--ec-fog); }
+body.rayecdemo .ec-card--feature .ec-card__icon { background: #fff; }
+body.rayecdemo .ec-card--feature .ec-card__title { font-size: 1.1875rem; }
+body.rayecdemo .ec-card--feature .ec-card__text { font-size: 0.975rem; }
+body.rayecdemo .ec-grid--cards > .ec-card { padding: clamp(1.5rem, 2.5vw, 2rem); border: 1px solid var(--ec-line); border-radius: var(--ec-r); background: #fff; }
+body.rayecdemo .ec-grid--cards + * { margin-top: clamp(1.25rem, 2.5vw, 2rem) !important; }
+
+/* Hero -------------------------------------------------------------------- */
+body.rayecdemo .ec-hero {
+	z-index: 1;
+	overflow: visible;
+	padding-top: clamp(4.5rem, 9vw, 7.5rem);
+	padding-bottom: 0;
+	isolation: isolate;
+}
+/* Seven quiet columns: the week the calendar below is drawn on, fading out. */
+body.rayecdemo :is(.ec-hero, .ec-closing, .ec-pagehead)::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	background: var(--ec-week);
+	-webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent 92%);
+	mask-image: linear-gradient(to bottom, #000 30%, transparent 92%);
+	pointer-events: none;
+}
+body.rayecdemo .ec-hero__words { display: flex; flex-direction: column; align-items: center; text-align: center; }
+body.rayecdemo .ec-hero__words > * { margin: 0; }
+body.rayecdemo h1.ec-display {
+	max-width: 14ch;
+	color: #fff;
+	font-size: clamp(2.875rem, 1.15rem + 6vw, 6.25rem);
+	font-weight: 500;
+	line-height: 0.98;
+	letter-spacing: -0.042em;
+}
+body.rayecdemo .ec-lede {
+	max-width: 50ch;
+	margin-top: 1.6rem !important;
+	color: var(--ec-muted-dark);
+	font-size: clamp(1.1875rem, 1.05rem + 0.55vw, 1.4375rem);
+	line-height: 1.5;
+}
+body.rayecdemo .ec-hero .ec-actions { justify-content: center; }
+body.rayecdemo .ec-fineprint { margin-top: 1.1rem !important; color: var(--ec-muted-dark); font-size: 0.9375rem; }
+
+body.rayecdemo .ec-hero__stage {
+	position: relative;
+	margin-top: clamp(3.5rem, 7vw, 5.5rem) !important;
+	margin-bottom: calc(-1 * clamp(7rem, 14vw, 11rem));
+	overflow: hidden;
+	border-radius: var(--ec-r-lg);
+	background: #fff;
+	color: var(--ec-ink);
+	box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06), 0 50px 100px -40px rgb(0 0 0 / 0.55), 0 18px 36px -18px rgb(0 0 0 / 0.35);
+	animation: ec-settle 0.8s var(--ec-ease) both 0.1s;
+}
+body.rayecdemo .ec-hero__stage > :not(.ec-window__bar):not(.ec-stage-more) { margin: 0; padding: clamp(1rem, 2.6vw, 2rem); }
+body.rayecdemo .ec-hero__stage > .wp-block-html { padding: 0 !important; margin: 0; }
+body.rayecdemo .ec-window__bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	padding: 0.8rem clamp(1rem, 2.6vw, 2rem);
+	border-bottom: 1px solid var(--ec-line);
+	background: var(--ec-fog);
+	font-size: 0.875rem;
+}
+body.rayecdemo .ec-window__url {
+	min-width: 0;
+	overflow: hidden;
+	padding: 0.3rem 0.85rem;
+	border: 1px solid var(--ec-line);
+	border-radius: 999px;
+	background: #fff;
+	color: var(--ec-muted);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+body.rayecdemo .ec-window__live { display: inline-flex; flex: none; align-items: center; gap: 0.5rem; color: var(--ec-muted); }
+body.rayecdemo .ec-window__live::before {
+	content: "";
+	width: 0.55rem;
+	height: 0.55rem;
+	border-radius: 50%;
+	background: #13a37f;
+	box-shadow: 0 0 0 4px rgb(19 163 127 / 0.16);
+}
+@keyframes ec-settle {
+	from { opacity: 0; transform: translateY(32px) scale(0.985); }
+	to { opacity: 1; transform: none; }
+}
+body.rayecdemo .ec-after-hero { padding-top: calc(clamp(7rem, 14vw, 11rem) + clamp(3rem, 6vw, 4.5rem)); padding-bottom: clamp(3rem, 6vw, 4.5rem); border-bottom: 1px solid var(--ec-line); }
+@media (max-width: 640px) {
+	body.rayecdemo .ec-window__live { display: none; }
+}
+
+/* Facts ------------------------------------------------------------------- */
+body.rayecdemo ul.ec-facts {
+	display: grid;
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+body.rayecdemo ul.ec-facts li {
+	padding: 0.25rem 1.25rem;
+	color: var(--ec-muted);
+	font-size: 0.975rem;
+	line-height: 1.4;
+	text-align: center;
+}
+body.rayecdemo ul.ec-facts li + li { border-left: 1px solid var(--ec-line); }
+body.rayecdemo ul.ec-facts strong {
+	display: block;
+	margin-bottom: 0.35rem;
+	color: var(--ec-ink);
+	font-family: var(--ec-display);
+	font-size: clamp(2rem, 1.5rem + 1.6vw, 2.875rem);
+	font-weight: 500;
+	line-height: 1;
+	letter-spacing: -0.03em;
+}
+@media (max-width: 860px) {
+	body.rayecdemo ul.ec-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem 0; }
+	body.rayecdemo ul.ec-facts li:nth-child(odd) { border-left: 0; }
+	body.rayecdemo ul.ec-facts li:last-child { grid-column: 1 / -1; border-left: 0; }
+}
+
+/* Lists ------------------------------------------------------------------- */
+body.rayecdemo ol.ec-steps { margin: 0; padding: 0; list-style: none; counter-reset: ec-step; }
+body.rayecdemo ol.ec-steps li { position: relative; padding: 0 0 1.4rem 3.25rem; line-height: 1.55; counter-increment: ec-step; }
+body.rayecdemo ol.ec-steps li::before {
+	content: counter(ec-step);
+	position: absolute;
+	top: -0.1rem;
+	left: 0;
+	display: grid;
+	place-items: center;
+	width: 2.1rem;
+	height: 2.1rem;
+	border-radius: 50%;
+	background: var(--ec-mint);
+	color: var(--ec-ink);
+	font-family: var(--ec-display);
+	font-size: 1rem;
+	font-weight: 600;
+}
+body.rayecdemo ol.ec-steps li:not(:last-child)::after {
+	content: "";
+	position: absolute;
+	top: 2.3rem;
+	bottom: 0.3rem;
+	left: 1.05rem;
+	width: 1px;
+	background: var(--ec-line-strong);
+}
+body.rayecdemo ul.ec-ticks { margin: 0; padding: 0; list-style: none; }
+body.rayecdemo ul.ec-ticks li { position: relative; padding: 0.45rem 0 0.45rem 2rem; line-height: 1.5; }
+body.rayecdemo ul.ec-ticks li::before {
+	content: "";
+	position: absolute;
+	top: 0.85rem;
+	left: 0.2rem;
+	width: 0.85rem;
+	height: 0.45rem;
+	border-bottom: 2.5px solid var(--ec-evergreen);
+	border-left: 2.5px solid var(--ec-evergreen);
+	transform: rotate(-45deg);
+}
+body.rayecdemo .is-dark ul.ec-ticks li::before { border-color: var(--ec-mint); }
+body.rayecdemo ul.ec-plain { margin: 0; padding-left: 1.2rem; }
+body.rayecdemo ul.ec-plain li { padding: 0.3rem 0; line-height: 1.55; }
+body.rayecdemo ul.ec-plain li::marker { color: var(--ec-evergreen); }
+
+/* Live plugin blocks ------------------------------------------------------ */
+body.rayecdemo .ec-live { min-width: 0; }
+body.rayecdemo .ec-live > .rayec-register { padding: 0; background: transparent; }
+/* The booking card sits on white, raised off the band, on this site only. */
+body.rayecdemo :is(.ec-live--raised, .ec-live--panel) .rayec-book--card {
+	border-color: var(--ec-line);
+	border-radius: var(--ec-r);
+	background: #fff;
+	box-shadow: var(--ec-shadow-lg);
+}
+body.rayecdemo .ec-live--panel > .ec-subtitle { margin-top: 0; }
+body.rayecdemo .ec-live--panel > .rayec-register { margin-top: 1.75rem; }
+body.rayecdemo .rayecdemo-form-note {
+	margin: 1rem 0 0;
+	padding: 0.75rem 0.95rem;
+	border-left: 3px solid var(--ec-amber);
+	border-radius: 0 10px 10px 0;
+	background: #fdf6e6;
+	color: #4a3a12;
+	font-size: 0.9375rem;
+	line-height: 1.45;
+}
+
+/* Screens ----------------------------------------------------------------- */
+body.rayecdemo .ec-shot { margin: 0; }
+body.rayecdemo .ec-shot img {
+	display: block;
+	width: 100%;
+	height: auto;
+	border-radius: var(--ec-r);
+	box-shadow: var(--ec-shadow-lg);
+}
+body.rayecdemo .is-dark .ec-shot img { box-shadow: 0 40px 80px -40px rgb(0 0 0 / 0.6); }
+body.rayecdemo .ec-shot figcaption { margin-top: 1rem; color: var(--ec-muted); font-size: 0.9375rem; text-align: left; }
+body.rayecdemo .is-dark .ec-shot figcaption { color: var(--ec-muted-dark); }
+body.rayecdemo .ec-shot--wide figcaption { text-align: center; }
+
+/* Schedule box ------------------------------------------------------------ */
+body.rayecdemo .ec-sched {
+	padding: clamp(1.5rem, 3vw, 2.5rem);
+	border: 1px solid var(--ec-line);
+	border-radius: var(--ec-r-lg);
+	background: #fff;
+	box-shadow: var(--ec-shadow-lg);
+}
+body.rayecdemo .ec-sched > * { margin: 0; }
+body.rayecdemo .ec-sched__label { display: block; margin-bottom: 0.8rem; font-family: var(--ec-display); font-size: 1.25rem; font-weight: 600; }
+body.rayecdemo .ec-sched__row { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+body.rayecdemo .ec-sched__input {
+	flex: 1 1 16rem;
+	min-width: 0;
+	min-height: 3.125rem;
+	padding: 0.75rem 1rem;
+	border: 1.5px solid var(--ec-line-strong);
+	border-radius: var(--ec-r-sm);
+	background: #fff;
+	color: var(--ec-ink);
+	font-size: 1.125rem;
+	transition: border-color 0.15s ease;
+}
+body.rayecdemo .ec-sched__input:hover { border-color: var(--ec-ink); }
+body.rayecdemo .ec-sched__hint { margin-top: 1.35rem; color: var(--ec-muted); font-size: 0.9375rem; }
+body.rayecdemo .ec-sched__examples { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.6rem 0 0; padding: 0; list-style: none; }
+body.rayecdemo .ec-sched__try {
+	padding: 0.4rem 0.85rem;
+	border: 1px solid var(--ec-line);
+	border-radius: 999px;
+	background: var(--ec-fog);
+	color: var(--ec-ink);
+	font-size: 0.9375rem;
+	cursor: pointer;
+	transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+body.rayecdemo .ec-sched__try:hover { border-color: var(--ec-evergreen); background: #fff; }
+body.rayecdemo .ec-sched__result { min-height: 4rem; margin-top: 1.6rem; padding-top: 1.35rem; border-top: 1px solid var(--ec-line); }
+body.rayecdemo .ec-sched__result[aria-busy="true"] { opacity: 0.55; }
+body.rayecdemo .ec-sched__result > * { margin: 0; }
+body.rayecdemo .ec-sched__summary { font-size: 1.125rem; }
+body.rayecdemo .ec-sched__read { color: var(--ec-muted); }
+body.rayecdemo .ec-sched__dates {
+	margin: 0.9rem 0 0;
+	padding: 0;
+	list-style: none;
+	columns: 2;
+	column-gap: 2rem;
+	font-size: 0.9375rem;
+	line-height: 1.5;
+	font-variant-numeric: tabular-nums;
+}
+body.rayecdemo .ec-sched__dates li { padding: 0.35rem 0; border-bottom: 1px dashed var(--ec-line); break-inside: avoid; }
+@media (max-width: 599px) { body.rayecdemo .ec-sched__dates { columns: 1; } }
+body.rayecdemo :is(.ec-sched__more, .ec-sched__note, .ec-sched__empty) { margin-top: 0.9rem !important; color: var(--ec-muted); font-size: 0.9375rem; }
+body.rayecdemo .ec-sched__error { color: #8a1c0c; }
+
+/* Email previews ---------------------------------------------------------- */
+body.rayecdemo .ec-mail { overflow: hidden; margin: 0; border: 1px solid var(--ec-line); border-radius: var(--ec-r-lg); background: #fff; box-shadow: var(--ec-shadow-lg); }
+body.rayecdemo .ec-mail__bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	padding: 0.85rem 1.15rem;
+	border-bottom: 1px solid var(--ec-line);
+	background: var(--ec-fog);
+}
+body.rayecdemo .ec-mail.is-dark .ec-mail__bar { border-color: #23403c; background: #10201e; color: #e6efed; }
+body.rayecdemo .ec-mail__subject { min-width: 0; margin: 0; font-size: 0.9375rem; font-weight: 700; overflow-wrap: anywhere; }
+body.rayecdemo .ec-mail__modes { display: inline-flex; flex: none; padding: 3px; border: 1px solid var(--ec-line); border-radius: 999px; background: #fff; }
+body.rayecdemo .ec-mail__mode { padding: 0.3rem 0.85rem; border: 0; border-radius: 999px; background: transparent; color: var(--ec-ink); font-size: 0.875rem; cursor: pointer; }
+body.rayecdemo .ec-mail__mode[aria-pressed="true"] { background: var(--ec-ink); color: #fff; }
+body.rayecdemo .ec-mail__frame { display: block; width: 100%; height: 640px; border: 0; background: #fff; }
+body.rayecdemo .ec-mail.is-dark .ec-mail__frame { background: #121212; }
+body.rayecdemo .ec-mail__caption { margin: 0; padding: 0.75rem 1.15rem; border-top: 1px solid var(--ec-line); color: var(--ec-muted); font-size: 0.875rem; }
+body.rayecdemo .ec-email-row + .ec-email-row { padding-top: clamp(2.5rem, 5vw, 4rem); border-top: 1px solid var(--ec-line); }
+
+/* Moving banner ----------------------------------------------------------- */
+body.rayecdemo .ec-banner {
+	padding: clamp(2rem, 5vw, 3.75rem);
+	border-radius: var(--ec-r-lg);
+	background: var(--ec-mint-soft);
+}
+body.rayecdemo .ec-banner .ec-title { font-size: clamp(1.875rem, 1.3rem + 1.9vw, 2.75rem); max-width: 20ch; }
+body.rayecdemo .ec-banner .ec-intro { margin-top: 0.9rem; color: #33504b; }
+body.rayecdemo .ec-banner > .wp-block-columns { align-items: center; margin: 0; }
+body.rayecdemo .ec-btn-dark > .wp-block-button__link { background: var(--ec-deep); border-color: var(--ec-deep); }
+@media (max-width: 781px) {
+	body.rayecdemo .wp-block-buttons.ec-actions--end { justify-content: flex-start; }
+}
+
+/* Questions --------------------------------------------------------------- */
+body.rayecdemo .ec-faq { border-top: 1px solid var(--ec-line-strong); }
+body.rayecdemo .ec-faq > * { margin: 0 !important; }
+body.rayecdemo .ec-faq .wp-block-details { padding: 0; border-bottom: 1px solid var(--ec-line-strong); }
+body.rayecdemo .ec-faq summary {
+	position: relative;
+	padding: 1.3rem 3.25rem 1.3rem 0;
+	font-family: var(--ec-display);
+	font-size: 1.1875rem;
+	font-weight: 500;
+	line-height: 1.35;
+	list-style: none;
+	cursor: pointer;
+}
+body.rayecdemo .ec-faq summary::-webkit-details-marker { display: none; }
+body.rayecdemo .ec-faq summary::before {
+	content: "";
+	position: absolute;
+	top: 50%;
+	right: 0;
+	width: 2rem;
+	height: 2rem;
+	margin-top: -1rem;
+	border: 1px solid var(--ec-line-strong);
+	border-radius: 50%;
+	background: #fff;
+	transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+body.rayecdemo .ec-faq summary::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	right: 0.72rem;
+	width: 0.55rem;
+	height: 0.55rem;
+	margin-top: -0.4rem;
+	border-right: 2px solid var(--ec-ink);
+	border-bottom: 2px solid var(--ec-ink);
+	transform: rotate(45deg);
+	transition: transform 0.2s var(--ec-ease), margin-top 0.2s var(--ec-ease);
+}
+body.rayecdemo .ec-faq summary:hover::before { border-color: var(--ec-ink); }
+body.rayecdemo .ec-faq details[open] summary::after { margin-top: -0.1rem; transform: rotate(-135deg); }
+body.rayecdemo .ec-faq details > p { max-width: 62ch; margin: 0 0 1.4rem; color: var(--ec-muted); }
+
+/* Closing ----------------------------------------------------------------- */
+body.rayecdemo .ec-closing { overflow: hidden; isolation: isolate; text-align: center; padding-top: clamp(6rem, 11vw, 9rem); padding-bottom: clamp(6rem, 11vw, 9rem); }
+body.rayecdemo .ec-closing::before { -webkit-mask-image: radial-gradient(ellipse at center, #000 20%, transparent 75%); mask-image: radial-gradient(ellipse at center, #000 20%, transparent 75%); }
+body.rayecdemo .ec-closing > * { margin-left: auto !important; margin-right: auto !important; }
+body.rayecdemo .ec-closing h2.ec-title { max-width: 15ch; color: #fff; font-size: clamp(2.5rem, 1.4rem + 4vw, 4.5rem); line-height: 1; letter-spacing: -0.038em; }
+body.rayecdemo .ec-closing .ec-intro { margin-top: 1.35rem !important; }
+body.rayecdemo .ec-closing .ec-actions { margin-top: 2.5rem !important; }
+
+/* Page heads -------------------------------------------------------------- */
+body.rayecdemo .ec-pagehead {
+	overflow: hidden;
+	isolation: isolate;
+	padding-top: clamp(4rem, 8vw, 6.5rem);
+	padding-bottom: clamp(4rem, 8vw, 6.5rem);
+}
+body.rayecdemo .ec-pagehead__inner > * { margin: 0; }
+body.rayecdemo .ec-pagehead__inner > * + * { margin-top: 1.35rem; }
+body.rayecdemo h1.ec-page-title {
+	max-width: 18ch;
+	margin: 0;
+	color: #fff;
+	font-size: clamp(2.5rem, 1.5rem + 3.6vw, 4.5rem);
+	line-height: 1.02;
+	letter-spacing: -0.035em;
+}
+body.rayecdemo .ec-pagehead .ec-lede { max-width: 58ch; }
+body.rayecdemo .ec-page { padding-top: clamp(3rem, 6vw, 5rem); }
+
+/* Docs -------------------------------------------------------------------- */
+body.rayecdemo .wp-block-columns.ec-doc { gap: clamp(2rem, 5vw, 4.5rem); align-items: flex-start; }
+body.rayecdemo .ec-doc-aside {
+	position: sticky;
+	top: calc(5.5rem + var(--wp-admin--admin-bar--height, 0px));
+	align-self: flex-start;
+	max-height: calc(100vh - 7rem);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding-right: 0.25rem;
+	scrollbar-width: thin;
+}
+body.rayecdemo .ec-toc-label { margin: 0 0 0.85rem; font-family: var(--ec-display); font-size: 1rem; font-weight: 600; }
+body.rayecdemo ul.ec-toc { margin: 0; padding: 0; border-left: 1px solid var(--ec-line); font-size: 0.9375rem; list-style: none; }
+body.rayecdemo ul.ec-toc li { margin: 0; }
+body.rayecdemo ul.ec-toc a { display: block; margin-left: -1px; padding: 0.32rem 0 0.32rem 1rem; border-left: 2px solid transparent; color: var(--ec-muted); text-decoration: none; }
+body.rayecdemo ul.ec-toc a:hover { border-left-color: var(--ec-line-strong); color: var(--ec-ink); }
+body.rayecdemo ul.ec-toc a[aria-current="true"] { border-left-color: var(--ec-evergreen); color: var(--ec-ink); font-weight: 700; }
+body.rayecdemo .ec-doc-section { max-width: 70ch; scroll-margin-top: 6rem; }
+body.rayecdemo .ec-doc-section + .ec-doc-section { margin-top: 3.5rem; padding-top: 3rem; border-top: 1px solid var(--ec-line); }
+body.rayecdemo .ec-doc-section > * { margin-top: 0; margin-bottom: 0; }
+body.rayecdemo .ec-doc-section > * + * { margin-top: 1.1rem; }
+body.rayecdemo h2.ec-doc-title { font-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem); line-height: 1.12; letter-spacing: -0.025em; scroll-margin-top: 6rem; }
+body.rayecdemo .ec-doc-section h3 { margin-top: 2rem; font-size: 1.25rem; }
+@media (max-width: 781px) {
+	body.rayecdemo .ec-doc-aside { position: static; max-height: none; overflow: visible; }
+	body.rayecdemo ul.ec-toc { columns: 2; column-gap: 1.5rem; }
+}
+
+/* What's on --------------------------------------------------------------- */
+body.rayecdemo .ec-whats-on-more { margin-top: clamp(3rem, 6vw, 5rem) !important; }
+body.rayecdemo .ec-page h2.ec-subtitle { margin: 0 0 1rem; font-size: 1.5rem; }
+
+/* Tables (docs) ----------------------------------------------------------- */
+/* Columns sized by their content, not equal thirds; no tinted header band
+   (Ipsum's), since the cells have no side padding and the heavy rule under
+   the header already marks it. */
+body.rayecdemo .wp-block-table table { border-collapse: collapse; width: 100%; font-size: 1rem; table-layout: auto; }
+body.rayecdemo .wp-block-table thead { background: none; }
+body.rayecdemo .wp-block-table :is(th, td):last-child { padding-right: 0; }
+/* Moving: short name, long explanation, short result. */
+body.rayecdemo .ec-features th:nth-child(1) { width: 22%; }
+body.rayecdemo .ec-features th:nth-child(3) { width: 18%; }
+body.rayecdemo .wp-block-table :is(th, td) { padding: 0.9rem 1.25rem 0.9rem 0; border: 0; border-bottom: 1px solid var(--ec-line); text-align: left; vertical-align: top; line-height: 1.5; }
+body.rayecdemo .wp-block-table thead th { border-bottom: 2px solid var(--ec-ink); font-family: var(--ec-display); font-weight: 600; }
+
+/* Articles: list ---------------------------------------------------------- */
+body.rayecdemo .ec-posts .wp-block-post-template { margin: 0; padding: 0; list-style: none; }
+body.rayecdemo .ec-posts .wp-block-post { position: relative; margin: 0; }
+body.rayecdemo .ec-posts .wp-block-post > * { margin: 0; }
+body.rayecdemo .ec-post__image { overflow: hidden; margin: 0 !important; border-radius: var(--ec-r); background: var(--ec-fog); }
+body.rayecdemo .ec-post__image img { display: block; width: 100%; height: 100% !important; object-fit: cover; transition: transform 0.6s var(--ec-ease); }
+body.rayecdemo .ec-posts .wp-block-post:hover .ec-post__image img { transform: scale(1.035); }
+body.rayecdemo .ec-post__body > * { margin: 0; }
+body.rayecdemo .ec-post__body > * + * { margin-top: 0.7rem; }
+body.rayecdemo .ec-post__kicker a,
+body.rayecdemo .ec-post__kicker {
+	display: inline-block;
+	font-size: 0.8125rem;
+	font-weight: 700;
+	line-height: 1;
+	text-decoration: none;
+}
+body.rayecdemo .ec-post__kicker a { position: relative; z-index: 1; padding: 0.4rem 0.7rem; border-radius: 999px; background: var(--ec-mint-soft); color: var(--ec-evergreen); }
+body.rayecdemo .ec-post__kicker a:hover { background: var(--ec-mint); }
+body.rayecdemo .ec-post__title { font-size: 1.375rem; line-height: 1.22; letter-spacing: -0.015em; }
+body.rayecdemo .ec-post__title a { color: var(--ec-ink); text-decoration: none; }
+body.rayecdemo .ec-posts .ec-post__title a::after { content: ""; position: absolute; inset: 0; border-radius: var(--ec-r); }
+body.rayecdemo .ec-posts .ec-post__title a:focus-visible { outline: 0; box-shadow: none; }
+body.rayecdemo .ec-posts .wp-block-post:has(.ec-post__title a:focus-visible) { outline: 3px solid var(--ec-ink); outline-offset: 6px; border-radius: var(--ec-r); box-shadow: 0 0 0 9px var(--ec-amber); }
+body.rayecdemo .ec-posts .wp-block-post:hover .ec-post__title a { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.18em; }
+body.rayecdemo .ec-post__excerpt p { margin: 0; color: var(--ec-muted); font-size: 1rem; line-height: 1.55; }
+body.rayecdemo .ec-post__excerpt .wp-block-post-excerpt__more-text { display: none; }
+body.rayecdemo .ec-post__date { color: var(--ec-muted); font-size: 0.875rem; }
+
+body.rayecdemo .ec-posts--grid .wp-block-post-template {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+	gap: clamp(2.5rem, 4vw, 3.5rem) clamp(1.25rem, 2.5vw, 2rem);
+}
+body.rayecdemo .ec-posts--grid .ec-post__body { margin-top: 1.25rem; }
+body.rayecdemo .ec-posts--lead .wp-block-post {
+	display: grid;
+	grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+	gap: clamp(1.5rem, 4vw, 3.5rem);
+	align-items: center;
+}
+body.rayecdemo .ec-posts--lead .ec-post__image { border-radius: var(--ec-r-lg); }
+body.rayecdemo .ec-posts--lead .ec-post__title { font-size: clamp(1.75rem, 1.3rem + 1.5vw, 2.5rem); line-height: 1.1; letter-spacing: -0.025em; }
+body.rayecdemo .ec-posts--lead .ec-post__excerpt p { font-size: 1.125rem; }
+body.rayecdemo .ec-posts--lead .ec-post__body > * + * { margin-top: 1rem; }
+body.rayecdemo .ec-posts--lead + .ec-posts--grid { margin-top: clamp(3.5rem, 7vw, 5.5rem); padding-top: clamp(3.5rem, 7vw, 5.5rem); border-top: 1px solid var(--ec-line); }
+@media (max-width: 960px) {
+	body.rayecdemo .ec-posts--grid .wp-block-post-template { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+@media (max-width: 700px) {
+	body.rayecdemo .ec-posts--grid .wp-block-post-template { grid-template-columns: 1fr !important; }
+	body.rayecdemo .ec-posts--lead .wp-block-post { grid-template-columns: 1fr; }
+}
+
+/* Articles: single -------------------------------------------------------- */
+/* Each part of the article sets its own side space, so the theme's page
+   padding is off here (full-width parts then need no negative margins). */
+body.rayecdemo main.ec-article { margin-top: 0; --wp--style--root--padding-left: 0px; --wp--style--root--padding-right: 0px; }
+body.rayecdemo main.ec-article > * { margin-top: 0; margin-bottom: 0; }
+body.rayecdemo .ec-article__head {
+	padding: clamp(3.5rem, 7vw, 5.5rem) var(--ec-gutter) clamp(9rem, 18vw, 15rem);
+	background: var(--ec-fog);
+	text-align: center;
+}
+body.rayecdemo .ec-article__head > * { margin-left: auto !important; margin-right: auto !important; }
+body.rayecdemo .ec-article__head > * + * { margin-top: 1.4rem; }
+body.rayecdemo h1.ec-article__title {
+	max-width: 20ch;
+	font-size: clamp(2.375rem, 1.45rem + 3.6vw, 4.25rem);
+	line-height: 1.04;
+	letter-spacing: -0.035em;
+}
+body.rayecdemo .ec-article__meta { justify-content: center; gap: 0.5rem 1.25rem; color: var(--ec-muted); font-size: 0.9375rem; }
+body.rayecdemo .ec-article__meta > * { margin: 0; }
+body.rayecdemo .ec-article__time { display: inline-flex; align-items: center; gap: 1.25rem; }
+body.rayecdemo .ec-article__time::before { content: ""; width: 1px; height: 1em; background: var(--ec-line-strong); }
+body.rayecdemo .ec-article__image {
+	position: relative;
+	z-index: 1;
+	overflow: hidden;
+	max-width: min(1100px, calc(100% - 2 * var(--ec-gutter))) !important;
+	margin-top: calc(-1 * clamp(6.5rem, 14vw, 12rem)) !important;
+	border-radius: var(--ec-r-lg);
+	box-shadow: var(--ec-shadow-lg);
+}
+body.rayecdemo .ec-article__image img { display: block; width: 100%; height: 100% !important; object-fit: cover; }
+body.rayecdemo .ec-article__body { margin-top: clamp(3rem, 6vw, 4.5rem) !important; font-size: 1.1875rem; line-height: 1.75; }
+/* The body block spans the article; its own layout holds the text to 860px. */
+body.rayecdemo main.ec-article > .ec-article__body { max-width: none !important; padding-left: var(--ec-gutter) !important; padding-right: var(--ec-gutter) !important; }
+body.rayecdemo .ec-article__body > * { margin-top: 0; margin-bottom: 0; }
+body.rayecdemo .ec-article__body > * + * { margin-top: 1.4rem; }
+body.rayecdemo .ec-article__body > p:first-child { color: var(--ec-ink); font-size: clamp(1.25rem, 1.15rem + 0.45vw, 1.4375rem); line-height: 1.6; }
+body.rayecdemo .ec-article__body > h2 { margin-top: 3.25rem; font-size: clamp(1.625rem, 1.35rem + 1vw, 2.125rem); line-height: 1.15; letter-spacing: -0.025em; }
+body.rayecdemo .ec-article__body > h3 { margin-top: 2.5rem; font-size: 1.375rem; }
+body.rayecdemo .ec-article__body > h2 + *, body.rayecdemo .ec-article__body > h3 + * { margin-top: 0.9rem; }
+body.rayecdemo .ec-article__body :is(ul, ol) { padding-left: 1.3rem; }
+body.rayecdemo .ec-article__body li + li { margin-top: 0.45rem; }
+body.rayecdemo .ec-article__body li::marker { color: var(--ec-evergreen); }
+body.rayecdemo .ec-article__body blockquote { margin-left: 0; padding: 0.25rem 0 0.25rem 1.5rem; border-left: 3px solid var(--ec-mint); font-size: 1.3125rem; }
+body.rayecdemo .ec-article__try {
+	max-width: min(860px, calc(100% - 2 * var(--ec-gutter))) !important;
+	margin: clamp(3.5rem, 7vw, 5rem) auto !important;
+	padding: clamp(1.75rem, 4vw, 2.5rem);
+	border: 1px solid var(--ec-line);
+	border-radius: var(--ec-r-lg);
+	background: var(--ec-mint-soft);
+}
+body.rayecdemo .ec-article__try > * { margin: 0; }
+body.rayecdemo .ec-article__try > * + * { margin-top: 0.9rem; }
+body.rayecdemo h2.ec-article__try-title { font-size: 1.625rem; letter-spacing: -0.02em; }
+body.rayecdemo .ec-article__try .ec-actions { margin-top: 1.5rem; }
+body.rayecdemo .ec-article__try p { color: #33504b; }
+/* "More guides" is a band inside the article's main: its heading and cards
+   share the band's 1200px measure. */
+body.rayecdemo main.ec-article > .ec-more { max-width: none !important; }
+body.rayecdemo .ec-more > * { max-width: min(1200px, 100%) !important; margin-left: auto !important; margin-right: auto !important; }
+body.rayecdemo .ec-more > * + * { margin-top: clamp(1.75rem, 3vw, 2.5rem) !important; }
+
+/* Event pages: the plugin keeps to the theme's reading width (Ipsum's is
+   640px). This site gives it more room. */
+body.rayecdemo.single-rayec_event { --wp--style--global--content-size: 860px; }
+/* The Light scheme paints a white panel with its own padding; on this white
+   site the panel can't be seen, so the padding only pushed the event's
+   content in from its title. */
+body.rayecdemo.single-rayec_event .rayec-event-layout__main > .rayec-single { padding-left: 0; padding-right: 0; }
+
+/* Footer ------------------------------------------------------------------ */
+body.rayecdemo .ec-footer {
+	margin: 0;
+	padding: clamp(4rem, 8vw, 6rem) var(--ec-gutter) 2.5rem;
+	background: var(--ec-deeper);
+	color: var(--ec-muted-dark);
+	font-size: 0.975rem;
+}
+body.rayecdemo .ec-footer > * + * { margin-top: clamp(3rem, 6vw, 4.5rem); }
+body.rayecdemo .ec-footer-cols { gap: clamp(2rem, 4vw, 3.5rem); }
+body.rayecdemo .ec-footer-name { margin: 0; color: #fff; font-family: var(--ec-display); font-size: 1.25rem; line-height: 1.3; }
+body.rayecdemo .ec-footer-name strong { font-weight: 500; }
+body.rayecdemo .ec-footer-pitch { max-width: 34ch; margin: 0.75rem 0 0; line-height: 1.55; }
+body.rayecdemo .ec-footer-cta { margin-top: 1.75rem !important; }
+body.rayecdemo h2.ec-footer-heading { margin: 0 0 1rem; color: #fff; font-family: var(--ec-display); font-size: 1rem; font-weight: 600; letter-spacing: 0; }
+body.rayecdemo ul.ec-footer-links { margin: 0; padding: 0; list-style: none; }
+body.rayecdemo ul.ec-footer-links li + li { margin-top: 0.6rem; }
+body.rayecdemo .ec-footer a { color: var(--ec-muted-dark); text-decoration: none; transition: color 0.15s ease; }
+body.rayecdemo .ec-footer a:hover { color: #fff; text-decoration: underline; }
+body.rayecdemo .ec-footer-note { margin: clamp(3rem, 6vw, 4.5rem) 0 0; padding-top: 1.75rem; border-top: 1px solid var(--ec-line-dark); font-size: 0.875rem; line-height: 1.55; }
+/* Made by: the author's studio, between the link columns and the note. */
+body.rayecdemo .ec-footer-maker {
+	gap: 1.25rem 2.5rem;
+	padding-top: 2rem;
+	border-top: 1px solid var(--ec-line-dark);
+}
+body.rayecdemo .ec-footer-maker__text { flex: 1 1 22rem; }
+body.rayecdemo .ec-footer-maker__text > * + * { margin-top: 0.4rem; }
+body.rayecdemo .ec-footer-maker__name { margin: 0; color: #fff; font-family: var(--ec-display); font-size: 1.125rem; line-height: 1.3; }
+body.rayecdemo .ec-footer .ec-footer-maker__name a { color: var(--ec-amber); text-decoration: underline; text-underline-offset: 0.18em; }
+body.rayecdemo .ec-footer .ec-footer-maker__name a:hover { color: #fff; }
+body.rayecdemo .ec-footer-maker__pitch { max-width: 52ch; margin-bottom: 0; line-height: 1.55; }
+body.rayecdemo .ec-footer-maker__links { gap: 0.75rem; margin: 0; }
+body.rayecdemo .ec-footer .ec-footer-maker__links a { text-decoration: none; }
+body.rayecdemo .ec-footer-maker + .ec-footer-note { margin-top: 2rem; padding-top: 0; border-top: 0; }
+@media (max-width: 781px) {
+	body.rayecdemo .ec-footer-cols { flex-wrap: wrap !important; }
+	body.rayecdemo .ec-footer-cols > .ec-footer-about { flex-basis: 100% !important; }
+	body.rayecdemo .ec-footer-cols > .ec-footer-col { flex: 1 1 40% !important; }
+}
+
+/* Back to top ------------------------------------------------------------- */
+.ec-to-top {
+	position: fixed;
+	right: clamp(1rem, 3vw, 1.75rem);
+	bottom: clamp(1rem, 3vw, 1.75rem);
+	z-index: 60;
+	display: grid;
+	place-items: center;
+	width: 3rem;
+	height: 3rem;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: var(--ec-evergreen, #083f3a);
+	color: #fff;
+	box-shadow: 0 0 0 1px rgb(167 232 216 / 0.35), 0 10px 24px -8px rgb(5 43 39 / 0.45);
+	cursor: pointer;
+	opacity: 0;
+	visibility: hidden;
+	transform: translateY(10px);
+	transition: opacity 0.2s ease, transform 0.2s var(--ec-ease, ease), visibility 0s linear 0.2s, background-color 0.15s ease;
+}
+.ec-to-top.is-visible { opacity: 1; visibility: visible; transform: none; transition: opacity 0.2s ease, transform 0.2s var(--ec-ease, ease), background-color 0.15s ease; }
+.ec-to-top:hover { background: var(--ec-deep, #052b27); }
+
+/* Ipsum's pinned search bar is emptied on this site; its wrapper takes no room. */
+body.rayecdemo .ec-no-search { display: none; }
+body.rayecdemo .wp-site-blocks > .wp-block-template-part:has(> .ec-no-search) { margin: 0; }
+
+/* Hero calendar on phones: the month becomes a long list, so show its top
+   and a button for the rest. demo.js adds is-capped; without script it stays
+   whole, and keyboard focus on a control inside lifts the cap. */
+body.rayecdemo .ec-stage-more { display: none; }
+@media (max-width: 600px) {
+	body.rayecdemo .ec-hero__stage { border-radius: var(--ec-r); }
+	body.rayecdemo .ec-hero__stage.is-capped { max-height: 66rem; }
+	body.rayecdemo .ec-hero__stage.is-capped::after {
+		content: "";
+		position: absolute;
+		inset: auto 0 0 0;
+		z-index: 1;
+		height: 9rem;
+		background: linear-gradient(to bottom, rgb(255 255 255 / 0), #fff 60%);
+		pointer-events: none;
+	}
+	body.rayecdemo .ec-hero__stage.is-capped:has(:focus-visible:not(.ec-stage-more)) { max-height: none; }
+	body.rayecdemo .ec-hero__stage.is-capped:has(:focus-visible:not(.ec-stage-more))::after { display: none; }
+	body.rayecdemo .ec-hero__stage > .ec-stage-more:not([hidden]) { display: block; margin: 0 auto 1.5rem; padding: 0.8rem 1.45rem; }
+	body.rayecdemo .ec-hero__stage.is-capped > .ec-stage-more {
+		position: absolute;
+		bottom: 1.5rem;
+		left: 50%;
+		z-index: 2;
+		margin: 0;
+		white-space: nowrap;
+		transform: translateX(-50%);
+	}
+	body.rayecdemo .ec-hero__stage.is-capped:has(:focus-visible:not(.ec-stage-more)) > .ec-stage-more { position: static; margin: 0 auto 1.5rem; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	body.rayecdemo *,
+	body.rayecdemo *::before,
+	body.rayecdemo *::after,
+	.ec-to-top { animation: none !important; transition: none !important; }
+	body.rayecdemo :is(.ec-card--photo, .ec-posts .wp-block-post):hover img { transform: none; }
+}

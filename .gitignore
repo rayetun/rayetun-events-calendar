@@ -28,3 +28,6 @@ screenshots/
 # The product spec and the roadmap both describe the Pro releases.
 ROADMAP.md
 RayEtun Events Calendar *.md
+
+# The demo site plan mentions the future Pro page.
+tools/demo-site/SITE-PLAN.md
