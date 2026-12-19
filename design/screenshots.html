@@ -5,8 +5,8 @@
 <title>Listing screenshots</title>
 <style>
 	/*
-	 * The ten WordPress.org screenshots, designed at 1600x1000 and rendered by
-	 * tools/render.js, one per hash: design/screenshots.html#1 to #10.
+	 * The WordPress.org screenshots, designed at 1600x1000 and rendered by
+	 * tools/render.js, one per hash: design/screenshots.html#1 to #12.
 	 *
 	 *   node tools/render.js "design/screenshots.html#1" .wordpress-org/screenshot-1.png 1600 1000
 	 *
@@ -15,7 +15,7 @@
 	 * window or a phone, so the plugin is the one thing to look at. Wide
 	 * screens get the words above; tall screens and phones get them beside.
 	 *
-	 * The captures themselves live in screenshots/listing/ (not committed:
+	 * The captures themselves live in screenshots/listing-1.2/ (not committed:
 	 * they are taken from the development site).
 	 */
 	@font-face {
@@ -144,58 +144,69 @@
 <div class="words"><h1></h1><p></p></div>
 <script>
 	// Raw captures are taken at 2x; sizes here are CSS pixels of the capture.
-	const SRC = '../screenshots/listing/';
+	const SRC = '../screenshots/listing-1.2/';
 	const RAW = {
-		'month': [ 1236, 980 ], 'event-desktop': [ 1280, 1200 ], 'event-phone': [ 390, 844 ],
-		'people': [ 1440, 1100 ], 'checkin-1': [ 390, 844 ], 'checkin-2': [ 390, 844 ],
-		'sentence': [ 1440, 1500 ], 'guard': [ 1440, 960 ], 'home': [ 1440, 1000 ],
-		'planner-month': [ 1440, 1000 ], 'anywhere': [ 1760, 1100 ], 'import': [ 1440, 1000 ],
+		'month': [ 1288, 1271 ], 'month-plain': [ 1288, 1271 ], 'ticket-desktop': [ 701, 1036 ], 'ticket-phone': [ 390, 844 ],
+		'mail': [ 640, 700 ], 'people': [ 1440, 1500 ], 'checkin-1': [ 390, 844 ], 'checkin-2': [ 390, 844 ],
+		'door-today': [ 390, 1470 ], 'door-list': [ 1100, 1100 ], 'sentence': [ 1440, 1500 ], 'guard': [ 1440, 960 ],
+		'home': [ 1440, 1000 ], 'planner': [ 1440, 1000 ], 'anywhere': [ 1760, 1300 ], 'import': [ 1440, 1400 ],
 	};
 	const SITE = 'rayetun.com';
-
+	// One sample organisation and one event, the Saturday Pottery Taster, from
+	// the calendar to the door; then the tools behind it.
 	const SHOTS = [
 		{ layout: 'wide', dark: true,
 			title: 'A calendar everyone can use',
 			text: 'Month, week, day and list views that work with a keyboard, a screen reader and on a phone.',
-			win: { src: 'month', url: SITE + '/calendar', crop: { x: 0, y: 8 } } },
+			win: { src: 'month-plain', url: SITE + '/whats-on', crop: { x: 0, y: 160 }, width: 1100 },
+			cards: [ { src: 'month', crop: { x: 915, y: 765, w: 302, h: 498 }, left: 1176, top: 300, width: 330 } ] },
 		{ layout: 'split', bg: 'mint',
-			title: 'Free bookings, no account needed',
-			text: 'Places for each date, courses booked in one go, and a form that works on any phone.',
-			win: { src: 'event-desktop', url: SITE + '/events/beginners-pottery', crop: { x: 40, y: 24, w: 1000 }, left: 640, top: 120, width: 760 },
-			phones: [ { src: 'event-phone', left: 1196, top: 262 } ] },
+			title: 'A booking form like a ticket',
+			text: 'The event on a ticket stub beside the form, in your own colours. No account needed, on any phone.',
+			win: { src: 'ticket-desktop', url: SITE + '/events/saturday-pottery-taster', crop: { x: 0, y: 0 }, left: 640, top: 90, width: 560 },
+			phones: [ { src: 'ticket-phone', left: 1170, top: 250 } ] },
 		{ layout: 'split', bg: 'lilac',
-			title: 'See who is coming',
-			text: 'Everyone booked for each date, with their access needs. Add someone by hand, email them all, print a door list or download a spreadsheet.',
-			win: { src: 'people', url: SITE + '/wp-admin', crop: { x: 785, y: 0, w: 640 }, left: 700, top: 90, width: 780 } },
+			title: 'An email with everything in it',
+			text: 'Each booking gets a clear confirmation with a booking code, a calendar file and a link to cancel.',
+			win: { src: 'mail', url: 'Inbox: You are registered', crop: { x: 0, y: 0 }, left: 700, top: 110, width: 760 } },
 		{ layout: 'split', bg: 'amber',
+			title: 'See who is coming',
+			text: 'Everyone booked for each date, with their access needs and booking codes. Add someone, email them all, print a door list or download a spreadsheet.',
+			win: { src: 'people', url: SITE + '/wp-admin', crop: { x: 785, y: 300, w: 655 }, left: 700, top: 90, width: 780 } },
+		{ layout: 'split', dark: true,
 			title: 'Check people in at the door',
-			text: 'Open the list on your phone from a QR code, find a name, and tick people off as they arrive. Even part of a group.',
+			text: 'Find a name or a booking code and tap once. The phone says it worked, or that someone else got there first.',
 			phones: [ { src: 'checkin-1', left: 760, top: 120 }, { src: 'checkin-2', left: 1150, top: 196 } ] },
 		{ layout: 'split', bg: 'sea',
+			title: 'A role for door volunteers',
+			text: 'Volunteers get the check-in and the printable door list, and nothing else: no dashboard, no email addresses.',
+			win: { src: 'door-list', url: SITE + '/door-list', crop: { x: 50, y: 70, w: 1000 }, left: 640, top: 110, width: 600 },
+			phones: [ { src: 'door-today', left: 1180, top: 170 } ] },
+		{ layout: 'split', bg: 'mint',
 			title: 'Write the schedule as you’d say it',
 			text: 'Type a sentence and the dates fill themselves in. Check the next dates before you save.',
-			win: { src: 'sentence', url: SITE + '/wp-admin', crop: { x: 785, y: 70, w: 640 }, left: 720, top: 90, width: 680 },
-			cards: [ { src: 'sentence', crop: { x: 800, y: 1172, w: 612, h: 226 }, left: 620, top: 640, width: 700 } ] },
+			win: { src: 'sentence', url: SITE + '/wp-admin', crop: { x: 785, y: 80, w: 640 }, left: 720, top: 90, width: 680 },
+			cards: [ { src: 'sentence', crop: { x: 800, y: 1178, w: 612, h: 226 }, left: 620, top: 640, width: 700 } ] },
 		{ layout: 'split', dark: true,
 			title: 'An accessibility check before you publish',
 			text: '21 checks on every event, right beside the Publish button, each with a plain fix.',
 			win: { src: 'guard', url: SITE + '/wp-admin', crop: { x: 580, y: 28, w: 860 }, left: 640, top: 90, width: 864 } },
-		{ layout: 'wide', bg: 'mint',
+		{ layout: 'wide', bg: 'lilac',
 			title: 'Your events at a glance',
 			text: 'What is on today, the week ahead, and how many places are booked.',
 			win: { src: 'home', url: SITE + '/wp-admin', crop: { x: 0, y: 0 } } },
-		{ layout: 'wide', bg: 'lilac',
+		{ layout: 'wide', bg: 'amber',
 			title: 'Plan by dragging',
 			text: 'Move an event to another day, change its time, or see every room at once. Undo is always there.',
-			win: { src: 'planner-month', url: SITE + '/wp-admin', crop: { x: 0, y: 0 } } },
-		{ layout: 'wide', bg: 'amber',
+			win: { src: 'planner', url: SITE + '/wp-admin', crop: { x: 0, y: 0 } } },
+		{ layout: 'wide', bg: 'sea',
 			title: 'Put your calendar anywhere',
 			text: 'Blocks, Elementor widgets, WPBakery elements and shortcodes, in block themes and classic themes.',
-			win: { src: 'anywhere', url: SITE + '/whats-on', crop: { x: 24, y: 92, w: 1712 } } },
-		{ layout: 'wide', dark: true, bg: 'teal',
+			win: { src: 'anywhere', url: SITE + '/calendar', crop: { x: 16, y: 270, w: 1728 } } },
+		{ layout: 'split', dark: true, bg: 'teal',
 			title: 'Bring your events with you',
 			text: 'Copy events from another calendar or a spreadsheet, and see exactly what will happen first.',
-			win: { src: 'import', url: SITE + '/wp-admin', crop: { x: 0, y: 222, w: 1440 } } },
+			win: { src: 'import', url: SITE + '/wp-admin', crop: { x: 232, y: 200, w: 1208 }, left: 620, top: 90, width: 920 } },
 	];
 
 	const n = Math.max( 1, Math.min( SHOTS.length, parseInt( location.hash.slice( 1 ), 10 ) || 1 ) );
@@ -231,7 +242,7 @@
 		const left = wide ? 96 : w.left;
 		const words = document.querySelector( '.words' ).getBoundingClientRect();
 		const top = wide ? Math.max( 262, Math.round( words.bottom + 34 ) ) : w.top;
-		const width = wide ? 1408 : w.width;
+		const width = wide ? w.width || 1408 : w.width;
 		const win = document.createElement( 'div' );
 		win.className = 'win';
 		Object.assign( win.style, { left: left + 'px', top: top + 'px', width: width + 'px' } );

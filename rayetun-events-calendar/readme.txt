@@ -271,15 +271,17 @@ The address lookup and the maps are provided by the OpenStreetMap Foundation: [t
 == Screenshots ==
 
 1. The month view on your site, with a preview card when you point at an event or reach it with the keyboard. Week, day and list views are one click away.
-2. An event page with places left, and booking every date of a course on a phone. No account needed.
-3. Who is coming: everyone booked for each date, with their access needs, plus buttons to add someone, email everyone, print a door list or download a spreadsheet.
-4. Checking people in at the door on a phone, opened from a QR code, including part of a group.
-5. Typing the schedule as a sentence fills in the dates, with the next ones listed so you can check before you save.
-6. The Accessibility Guard in the block editor: what might keep people out, and how to fix it, beside the Publish button.
-7. The dashboard home screen: today's events, the week ahead, and how many places are booked.
-8. The planner: drag an event to another day, change its time, or see every room at once, with Undo.
-9. The full calendar with a mini calendar and upcoming events beside it, on a block theme.
-10. Importing from another calendar or a spreadsheet, with a plan to read before anything is added.
+2. The Ticket form: the event on a stub beside the booking form, in your own colours, on a computer and on a phone. No account needed.
+3. The confirmation email, with the date, the place, the number of places, a booking code and a link to cancel.
+4. Who is coming: everyone booked for each date, with their access needs and booking codes, plus buttons to add someone, email everyone, print a door list or download a spreadsheet.
+5. Checking people in at the door on a phone: find a name or a booking code, tap once, and see that it worked.
+6. A door volunteer's own page, with today's events and the next seven days, beside the printable door list.
+7. Typing the schedule as a sentence fills in the dates, with the next ones listed so you can check before you save.
+8. The Accessibility Guard in the block editor: what might keep people out, and how to fix it, beside the Publish button.
+9. The dashboard home screen: today's events, the week ahead, and how many places are booked.
+10. The planner: drag an event to another day, change its time, or see every room at once, with Undo.
+11. The full calendar with a mini calendar and upcoming events beside it, on a block theme.
+12. Importing from another calendar or a spreadsheet, with a plan to read before anything is added.
 
 == Changelog ==
 
