@@ -57,6 +57,7 @@ Turn on bookings for an event and a booking form appears on its page. Visitors b
 * 👍 **Approve each booking** if you'd rather choose who comes. People are told you'll confirm, and their place is held while you decide
 * ⏳ **A waiting list** when a date is full. When someone cancels, the first person in line gets the place and an email saying so
 * 🙌 **Access needs.** People can tell you what they need, such as step-free access or a sign language interpreter. Only you and your team see it, and you can send each request straight to the person who arranges it
+* 🎫 **A Ticket look for the form.** The event sits on a ticket stub beside the form, with a big date that changes when someone picks another date. Choose the colours of the stub, the date and the form, in Settings or for each block. A warning shows when a colour pair is hard to read
 * 📧 **A confirmation email** with the event for their calendar and a link to cancel
 * ⏰ **A reminder the day before**, and an email to everyone booked if you cancel the event, postpone it or move it online
 * 🔒 **Online events.** The joining link goes only to the people who booked
@@ -66,7 +67,8 @@ Turn on bookings for an event and a booking form appears on its page. Visitors b
 
 * 👀 **Who is coming.** Everyone booked for each date, with their access needs. Search the list, filter it, or download it as a spreadsheet
 * ➕ **Add someone by hand** when they phone to book, and **email everyone booked** about a room change or what to bring
-* ✅ **Check people in on your phone** as they arrive, opened by scanning a QR code. Or print a door list in large type
+* ✅ **Check people in on your phone** as they arrive, opened by scanning a QR code. Find each person by name or by the booking code from their email. Or print a door list in large type
+* 🙋 **A Door volunteer role** for whoever stands at the door: they can check people in and print the door list for any event, and nothing else. No dashboard, no editing, no email addresses. Signing in takes them to today's events
 * 📊 **At a glance.** Your dashboard shows the next dates and how many places are booked
 
 = ♿ An accessibility check before you publish =
@@ -170,7 +172,7 @@ Yes, two ways. Most calendar plugins can save your events as a calendar file (en
 
 = 🎟️ Can people book a place? =
 
-Yes, free places, with no account. Switch on **Take registrations** in the event's Bookings tab and set the places per date. People get a confirmation email with a calendar file and a link to cancel, a reminder the day before, and a link to manage their booking at any time. You see everyone in **Who is coming** on the event's People tab, where you can find anyone by name or email, download the list as a spreadsheet, print a door list, and check people in on a phone.
+Yes, free places, with no account. Switch on **Take registrations** in the event's Bookings tab and set the places per date. People get a confirmation email with a calendar file and a link to cancel, a reminder the day before, and a link to manage their booking at any time. You see everyone in **Who is coming** on the event's People tab, where you can find anyone by name, email or booking code, download the list as a spreadsheet, print a door list, and check people in on a phone.
 
 = 📧 What if booking emails don't arrive? =
 
@@ -280,6 +282,15 @@ The address lookup and the maps are provided by the OpenStreetMap Foundation: [t
 10. Importing from another calendar or a spreadsheet, with a plan to read before anything is added.
 
 == Changelog ==
+
+= 1.2.0 =
+* 🎫 **Ticket form** — a new look for the booking form: the event on a ticket stub beside the form, with a big date that follows the date people pick. Set the colours of the stub, its text, the date, the form and the form's text in Settings, in the Event registration block, in Elementor and WPBakery, or in the shortcode. Empty colours come from your accent, and the text colour is picked to stay readable. Works right to left, in dark and high-contrast looks, and on phones.
+* 🔑 **Booking codes** — every booking has a short code like K4F9-QX2M, in the confirmation email, My bookings, Who is coming and the door list. At the door, the phone check-in finds a booking by its code as well as by name, which helps when two people share a name. A course gives each date its own code. Bookings made before this update have one too.
+* ✅ **Clearer check-in at the door** — after each tap the person's row says what happened in large type: "✓ Checked in", or "Already here, checked in at 6:04 pm" when another phone or the dashboard got there first. It is read out as before, and the phone gives a short buzz.
+* 🙋 **Door volunteer role** — add someone in Users with the role "Door volunteer". They can open the phone check-in and the door list for any event, and nothing else: no dashboard, no editing, and no email addresses. Signing in takes them to "At the door", a page of today's events and the next seven days, with their profile and Sign out. Works on shop sites too.
+* 🔧 **Fixed:** opening a check-in link while signed out, for example from its QR code, showed a blank page. It now goes to sign in, then straight back.
+* 🔧 **Fixed:** with two phones at the door, a phone that had not caught up could quietly undo the other phone's check-in, for example taking a group of three back to two. Now nothing changes, and the phone says how things stand.
+* 🔧 **Fixed:** on themes with a tinted background, the "See every date" link on course forms could be too faint to read. It now uses the page's own text colour.
 
 = 1.1.1 =
 * 🗑️ **A safer undo for the move from The Events Calendar** — it now moves what it made to the bin instead of deleting it, so Restore brings an event back with its bookings. The dialog counts what will go and how many people are booked. Events with people booked on a coming date stay unless you tick a box, nobody is emailed, and the panel says who undid it and when. Bringing events across again puts the ones in the bin back instead of making copies.

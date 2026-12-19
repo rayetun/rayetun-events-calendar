@@ -97,6 +97,11 @@ export function shortcodeFor( name, attributes ) {
 				layout: a.layout,
 				show_event: a.showEvent === false ? 'no' : '',
 				hints: a.hints === false ? 'no' : '',
+				stub: a.ticketStub,
+				stub_text: a.ticketStubText,
+				highlight: a.ticketHighlight,
+				paper: a.ticketPaper,
+				paper_text: a.ticketPaperText,
 			},
 		],
 		'rayec/my-bookings': [ 'rayec_my_bookings', {} ],
@@ -120,7 +125,10 @@ export function shortcodeFor( name, attributes ) {
 	}
 	const attrs = Object.entries( all )
 		.filter( ( [ , value ] ) => value && value !== '0' )
-		.map( ( [ key, value ] ) => ` ${ key }="${ String( value ).replace( /"/g, '' ) }"` )
+		.map(
+			( [ key, value ] ) =>
+				` ${ key }="${ String( value ).replace( /"/g, '' ) }"`
+		)
 		.join( '' );
 	return `[${ tag }${ attrs }]`;
 }
@@ -189,7 +197,7 @@ export function contrastRatio( one, two ) {
 				c <= 0.04045 ? c / 12.92 : ( ( c + 0.055 ) / 1.055 ) ** 2.4
 			)
 			.reduce(
-				( sum, c, i ) => sum + ( c * [ 0.2126, 0.7152, 0.0722 ][ i ] ),
+				( sum, c, i ) => sum + c * [ 0.2126, 0.7152, 0.0722 ][ i ],
 				0
 			);
 	};
@@ -248,7 +256,10 @@ function LookPanel( { name, attributes, setAttributes } ) {
 					) }
 				>
 					<BaseControl.VisualLabel>
-						{ __( 'Button text colour', 'rayetun-events-calendar' ) }
+						{ __(
+							'Button text colour',
+							'rayetun-events-calendar'
+						) }
 					</BaseControl.VisualLabel>
 					<ColorPalette
 						colors={ palette || [] }
@@ -579,6 +590,112 @@ registerBlockType( 'rayec/countdown', {
 	save: () => null,
 } );
 
+/**
+ * The ticket's own colours, for the Ticket form style. Each is empty by
+ * default, which follows Settings. Shown while the block uses the Ticket
+ * style, or the site's choice (which may be the Ticket).
+ *
+ * @param {Object}   props               Props.
+ * @param {Object}   props.attributes    Block attributes.
+ * @param {Function} props.setAttributes Change them.
+ */
+function TicketPanel( { attributes, setAttributes } ) {
+	const [ palette ] = useSettings( 'color.palette' );
+	const fields = [
+		{
+			key: 'ticketStub',
+			label: __( 'Stub', 'rayetun-events-calendar' ),
+			help: __(
+				'The side with the event on it. Empty uses the colour from Settings.',
+				'rayetun-events-calendar'
+			),
+		},
+		{
+			key: 'ticketStubText',
+			label: __( 'Text on the stub', 'rayetun-events-calendar' ),
+			help: __(
+				'Empty picks white or near-black, whichever reads better on the stub.',
+				'rayetun-events-calendar'
+			),
+			on: 'ticketStub',
+			least: 4.5,
+		},
+		{
+			key: 'ticketHighlight',
+			label: __( 'Day of the month', 'rayetun-events-calendar' ),
+			help: __(
+				'The large date on the stub.',
+				'rayetun-events-calendar'
+			),
+			on: 'ticketStub',
+			least: 3,
+		},
+		{
+			key: 'ticketPaper',
+			label: __( 'Form background', 'rayetun-events-calendar' ),
+			help: __(
+				'Empty uses the colour from Settings, or your theme.',
+				'rayetun-events-calendar'
+			),
+		},
+		{
+			key: 'ticketPaperText',
+			label: __( 'Form text', 'rayetun-events-calendar' ),
+			help: __(
+				'Empty picks white or near-black, whichever reads better on the form background.',
+				'rayetun-events-calendar'
+			),
+			on: 'ticketPaper',
+			least: 4.5,
+		},
+	];
+	return (
+		<PanelBody
+			title={ __( 'Ticket colours', 'rayetun-events-calendar' ) }
+			initialOpen={ false }
+		>
+			{ fields.map( ( field ) => {
+				const value = attributes[ field.key ];
+				const behind = field.on ? attributes[ field.on ] : '';
+				const ratio =
+					value && behind ? contrastRatio( behind, value ) : 0;
+				return (
+					<BaseControl
+						key={ field.key }
+						__nextHasNoMarginBottom
+						help={ field.help }
+					>
+						<BaseControl.VisualLabel>
+							{ field.label }
+						</BaseControl.VisualLabel>
+						<ColorPalette
+							colors={ palette || [] }
+							value={ value || undefined }
+							enableAlpha={ false }
+							onChange={ ( colour ) =>
+								setAttributes( { [ field.key ]: colour || '' } )
+							}
+						/>
+						{ ratio > 0 && ratio < field.least && (
+							<p className="rayec-contrast-warning" role="status">
+								{ sprintf(
+									/* translators: 1: contrast ratio, such as 2.8; 2: the least needed, such as 4.5. */
+									__(
+										'Hard to read: %1$s:1, and at least %2$s:1 is needed. Choose a lighter or darker colour, or leave it empty.',
+										'rayetun-events-calendar'
+									),
+									ratio.toFixed( 1 ),
+									String( field.least )
+								) }
+							</p>
+						) }
+					</BaseControl>
+				);
+			} ) }
+		</PanelBody>
+	);
+}
+
 registerBlockType( 'rayec/register', {
 	edit( { attributes, setAttributes } ) {
 		const events = useSelect(
@@ -674,6 +791,13 @@ registerBlockType( 'rayec/register', {
 									),
 									value: 'split',
 								},
+								{
+									label: __(
+										'Ticket (the event on a stub beside the form)',
+										'rayetun-events-calendar'
+									),
+									value: 'ticket',
+								},
 							] }
 							onChange={ ( value ) =>
 								setAttributes( { layout: value } )
@@ -710,6 +834,14 @@ registerBlockType( 'rayec/register', {
 							}
 						/>
 					</PanelBody>
+					{ attributes.layout !== 'card' &&
+						attributes.layout !== 'compact' &&
+						attributes.layout !== 'split' && (
+							<TicketPanel
+								attributes={ attributes }
+								setAttributes={ setAttributes }
+							/>
+						) }
 					<LookPanel
 						name="rayec/register"
 						attributes={ attributes }

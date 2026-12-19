@@ -22,7 +22,7 @@ import {
 } from '../components/ui';
 import EmailPreview from '../components/email-preview';
 
-/** The booking form templates; the same three the PHP side knows. */
+/** The booking form templates; the same four the PHP side knows. */
 export const BOOKING_LAYOUTS = [
 	{
 		label: __(
@@ -45,7 +45,100 @@ export const BOOKING_LAYOUTS = [
 		),
 		value: 'split',
 	},
+	{
+		label: __(
+			'Ticket: the event on a ticket stub beside the form',
+			'rayetun-events-calendar'
+		),
+		value: 'ticket',
+	},
 ];
+
+/**
+ * Two colours mixed, as the stylesheet's color-mix() does in sRGB.
+ *
+ * @param {string} one    Colour, #rrggbb.
+ * @param {string} two    Colour, #rrggbb.
+ * @param {number} weight Share of the first, 0 to 1.
+ * @return {string} #rrggbb.
+ */
+function mixColours( one, two, weight ) {
+	const parts = ( hex ) => {
+		let h = String( hex ).replace( '#', '' );
+		if ( h.length === 3 ) {
+			h = h
+				.split( '' )
+				.map( ( c ) => c + c )
+				.join( '' );
+		}
+		return [ 0, 2, 4 ].map( ( i ) => parseInt( h.slice( i, i + 2 ), 16 ) );
+	};
+	const a = parts( one );
+	const b = parts( two );
+	return (
+		'#' +
+		a
+			.map( ( c, i ) =>
+				Math.round( c * weight + b[ i ] * ( 1 - weight ) )
+					.toString( 16 )
+					.padStart( 2, '0' )
+			)
+			.join( '' )
+	);
+}
+
+/**
+ * White or near-black, whichever reads better on a colour: the same choice
+ * the PHP side makes for a text colour left empty.
+ *
+ * @param {string} hex Colour.
+ * @return {string} Colour.
+ */
+function onColour( hex ) {
+	return contrastRatio( hex, '#ffffff' ) >= contrastRatio( hex, '#111111' )
+		? '#ffffff'
+		: '#111111';
+}
+
+/**
+ * The colours a ticket will really be drawn in: those chosen, and for the
+ * rest the defaults the stylesheet works out from the accent.
+ *
+ * @param {Object} form Settings being edited.
+ * @return {Object} stub, onStub, highlight, paper, onPaper, accent, onAccent.
+ */
+export function ticketColours( form ) {
+	const accent = form.accent || '#0f766e';
+	const stub = form.ticket_stub || mixColours( accent, '#08100f', 0.4 );
+	let onStub = '#ffffff';
+	if ( form.ticket_stub_text ) {
+		onStub = form.ticket_stub_text;
+	} else if ( form.ticket_stub ) {
+		onStub = onColour( stub );
+	}
+	let highlight = mixColours( accent, onStub, 0.32 );
+	if ( form.ticket_highlight ) {
+		highlight = form.ticket_highlight;
+	} else if ( form.ticket_stub || form.ticket_stub_text ) {
+		highlight = onStub;
+	}
+	const paper = form.ticket_paper || '#ffffff';
+	let onPaper = '#1e1e1e';
+	if ( form.ticket_paper_text ) {
+		onPaper = form.ticket_paper_text;
+	} else if ( form.ticket_paper ) {
+		onPaper = onColour( paper );
+	}
+	return {
+		stub,
+		onStub,
+		highlight,
+		paper,
+		onPaper,
+		accent,
+		onAccent: form.accent_text || onColour( accent ),
+	};
+}
 
 /** Suggested accents, each at least 4.5:1 with white; any other can be picked. */
 const ACCENTS = [
@@ -649,6 +742,168 @@ export default function Settings() {
 					onChange={ ( value ) => set( { booking_layout: value } ) }
 				/>
 			),
+		},
+		{
+			key: 'ticket_colours',
+			label: __( 'Ticket colours', 'rayetun-events-calendar' ),
+			help: __(
+				'For the Ticket form style, on event pages and in the Event registration block. Empty follows your accent colour and your theme. A block can choose its own.',
+				'rayetun-events-calendar'
+			),
+			render: ( { label, help } ) => {
+				const shown = ticketColours( form );
+				const pickers = [
+					{
+						key: 'ticket_stub',
+						label: __( 'Stub', 'rayetun-events-calendar' ),
+					},
+					{
+						key: 'ticket_stub_text',
+						label: __(
+							'Text on the stub',
+							'rayetun-events-calendar'
+						),
+						ratio: contrastRatio( shown.stub, shown.onStub ),
+						least: 4.5,
+					},
+					{
+						key: 'ticket_highlight',
+						label: __(
+							'Day of the month',
+							'rayetun-events-calendar'
+						),
+						ratio: contrastRatio( shown.stub, shown.highlight ),
+						least: 3,
+					},
+					{
+						key: 'ticket_paper',
+						label: __(
+							'Form background',
+							'rayetun-events-calendar'
+						),
+					},
+					{
+						key: 'ticket_paper_text',
+						label: __( 'Form text', 'rayetun-events-calendar' ),
+						ratio:
+							form.ticket_paper || form.ticket_paper_text
+								? contrastRatio( shown.paper, shown.onPaper )
+								: 21,
+						least: 4.5,
+					},
+				];
+				return (
+					<BaseControl __nextHasNoMarginBottom help={ help }>
+						<BaseControl.VisualLabel>
+							{ label }
+						</BaseControl.VisualLabel>
+						<div className="rayec-ticket-setup">
+							<div
+								className="rayec-ticket-preview"
+								aria-hidden="true"
+							>
+								<div
+									className="rayec-ticket-preview__stub"
+									style={ {
+										background: shown.stub,
+										color: shown.onStub,
+									} }
+								>
+									<span className="rayec-ticket-preview__title">
+										{ __(
+											'Beginners pottery',
+											'rayetun-events-calendar'
+										) }
+									</span>
+									<span
+										className="rayec-ticket-preview__day"
+										style={ { color: shown.highlight } }
+									>
+										18
+									</span>
+									<span className="rayec-ticket-preview__month">
+										{ __(
+											'March',
+											'rayetun-events-calendar'
+										) }
+									</span>
+								</div>
+								<div
+									className="rayec-ticket-preview__main"
+									style={ {
+										background: shown.paper,
+										color: shown.onPaper,
+									} }
+								>
+									<span className="rayec-ticket-preview__heading">
+										{ __(
+											'Register',
+											'rayetun-events-calendar'
+										) }
+									</span>
+									<span className="rayec-ticket-preview__field" />
+									<span className="rayec-ticket-preview__field" />
+									<span
+										className="rayec-ticket-preview__button"
+										style={ {
+											background: shown.accent,
+											color: shown.onAccent,
+										} }
+									>
+										{ __(
+											'Register',
+											'rayetun-events-calendar'
+										) }
+									</span>
+								</div>
+							</div>
+							<div className="rayec-ticket-setup__pickers">
+								{ pickers.map( ( picker ) => (
+									<div
+										key={ picker.key }
+										className="rayec-ticket-setup__picker"
+									>
+										<BaseControl.VisualLabel>
+											{ picker.label }
+										</BaseControl.VisualLabel>
+										<ColorPalette
+											colors={ ACCENTS }
+											value={
+												form[ picker.key ] || undefined
+											}
+											enableAlpha={ false }
+											onChange={ ( value ) =>
+												set( {
+													[ picker.key ]: value || '',
+												} )
+											}
+										/>
+										{ picker.least &&
+											picker.ratio < picker.least && (
+												<p
+													className="rayec-warning"
+													role="status"
+												>
+													{ sprintf(
+														/* translators: 1: contrast ratio, such as 2.8; 2: the least needed, such as 4.5. */
+														__(
+															'Hard to read: %1$s:1, and at least %2$s:1 is needed. Choose a lighter or darker colour, or leave it empty.',
+															'rayetun-events-calendar'
+														),
+														picker.ratio.toFixed(
+															1
+														),
+														String( picker.least )
+													) }
+												</p>
+											) }
+									</div>
+								) ) }
+							</div>
+						</div>
+					</BaseControl>
+				);
+			},
 		},
 		{
 			key: 'my_bookings_page',

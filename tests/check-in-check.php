@@ -341,6 +341,90 @@ $page = ob_get_clean();
 $check( 'on the page the booking is marked as partly here', 1 === preg_match( '/class="rayec-checkin__person is-part is-many"[^>]*data-rayec-count="2"/', $page ) );
 
 /*
+ * 8. Two phones at one door: a tap that someone else already made.
+ *
+ * Sent over HTTP, as the page sends it, signed in as the admin through a
+ * session made here (no password).
+ */
+echo "\nTwo phones at one door\n";
+$fay     = $add( $now, $start, 'Fay Twice' );
+$hal     = $add( $now, $start, 'Hal Group', 3 );
+$expires = time() + HOUR_IN_SECONDS;
+$session = WP_Session_Tokens::get_instance( $admin )->create( $expires );
+$cookies = array(
+	AUTH_COOKIE      => wp_generate_auth_cookie( $admin, $expires, 'auth', $session ),
+	LOGGED_IN_COOKIE => wp_generate_auth_cookie( $admin, $expires, 'logged_in', $session ),
+);
+// The nonce is tied to the session, so make it as that session.
+$_COOKIE[ LOGGED_IN_COOKIE ] = $cookies[ LOGGED_IN_COOKIE ];
+$nonce                       = wp_create_nonce( 'rayec_check_in_' . (int) $now['id'] );
+$tap                         = static function ( int $id, int $to, ?int $from, bool $js = true ) use ( $now, $nonce, $cookies ) {
+	$body = array(
+		'action'       => 'rayec_check_in_mark',
+		'event'        => (int) $now['id'],
+		'registration' => $id,
+		'places'       => $to,
+		'_wpnonce'     => $nonce,
+	);
+	if ( null !== $from ) {
+		$body['from'] = $from;
+	}
+	if ( $js ) {
+		$body['js'] = 1;
+	}
+	$response = wp_remote_post(
+		admin_url( 'admin-post.php' ),
+		array(
+			'body'        => $body,
+			'cookies'     => $cookies,
+			'redirection' => 0,
+			'timeout'     => 60,
+		)
+	);
+	if ( is_wp_error( $response ) ) {
+		return array( 'error' => $response->get_error_message() );
+	}
+	return $js ? (array) json_decode( (string) wp_remote_retrieve_body( $response ), true ) : array( 'location' => (string) wp_remote_retrieve_header( $response, 'location' ) );
+};
+$here                        = static fn( int $id ) => Check_In::arrived_places( Registrations::get( $id ) );
+
+$first = $tap( $fay, 1, 0 );
+$check( 'a tap checks someone in and says so on the row', ! empty( $first['success'] ) && 'done' === ( $first['data']['outcome'] ?? '' ) && 'Checked in' === ( $first['data']['result'] ?? '' ) && ( $first['data']['person'] ?? 0 ) === $fay, wp_json_encode( $first ) );
+$check( 'and reads out the same as before', 'Fay Twice checked in.' === ( $first['data']['message'] ?? '' ) );
+$second = $tap( $fay, 1, 0 );
+$check( 'the same tap from a phone that had not caught up changes nothing', 1 === $here( $fay ) && 'already' === ( $second['data']['outcome'] ?? '' ) );
+$check( 'and says "Already here" with the time', 1 === preg_match( '/^Already here, checked in at .+/', (string) ( $second['data']['result'] ?? '' ) ) && 1 === preg_match( '/^Already here: Fay Twice was checked in at .+\.$/', (string) ( $second['data']['message'] ?? '' ) ), (string) ( $second['data']['result'] ?? '' ) );
+
+$tap( $hal, 1, 0 );
+$tap( $hal, 3, 1 );
+$stale = $tap( $hal, 2, 1 );
+$check( 'a phone still showing 1 of 3 cannot take a booking back from 3 to 2', 3 === $here( $hal ) && 'already' === ( $stale['data']['outcome'] ?? '' ), (string) $here( $hal ) );
+$step = $tap( $hal, 2, 3 );
+$check( 'a phone that has caught up can still step it down', 2 === $here( $hal ) && 'done' === ( $step['data']['outcome'] ?? '' ) && '2 of 3 here' === ( $step['data']['result'] ?? '' ) );
+$stale = $tap( $hal, 3, 3 );
+$check( 'a part-way change made elsewhere is said as such', 2 === $here( $hal ) && 0 === strpos( (string) ( $stale['data']['result'] ?? '' ), 'Changed on another device: 2 of 3 here' ) && 0 === strpos( (string) ( $stale['data']['message'] ?? '' ), 'Someone else got there first.' ) );
+
+$undo = $tap( $fay, 0, 1 );
+$check( 'Undo says the person is no longer checked in', 0 === $here( $fay ) && 'undone' === ( $undo['data']['outcome'] ?? '' ) );
+$again = $tap( $fay, 0, 1 );
+$check( 'an Undo already made elsewhere says so', 'already' === ( $again['data']['outcome'] ?? '' ) && 'Changed on another device: not checked in' === ( $again['data']['result'] ?? '' ) );
+$old = $tap( $fay, 1, null );
+$check( 'a page opened before this update (no count sent) still works', 1 === $here( $fay ) && 'done' === ( $old['data']['outcome'] ?? '' ) );
+
+$plain = $tap( $fay, 1, 0, false );
+$check( 'without the script, the page comes back saying it was already done', false !== strpos( $plain['location'] ?? '', 'already=' . $fay ) && 1 === $here( $fay ), $plain['location'] ?? '' );
+$_GET['already'] = (string) $fay;
+list( $dates )   = Check_In::dates( $now, $start );
+ob_start();
+$private( Check_In::class, 'page', $now, $dates, $start );
+$page = ob_get_clean();
+unset( $_GET['already'] );
+$check( 'with the words at the top', 1 === preg_match( '/rayec-checkin__notice--already" role="alert">Already here: Fay Twice was checked in at /', $page ) );
+$check( 'every button sends the count it saw', 1 === preg_match( '/name="registration" value="' . $hal . '"><input type="hidden" name="from" value="2">/', $page ) );
+$check( 'each row has a place for the result', substr_count( $page, 'data-rayec-result hidden' ) === substr_count( $page, 'data-rayec-person=' ) );
+WP_Session_Tokens::get_instance( $admin )->destroy( $session );
+
+/*
  * Tidy up.
  */
 foreach ( $made as $event_id ) {

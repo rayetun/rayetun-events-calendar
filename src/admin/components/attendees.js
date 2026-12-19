@@ -657,8 +657,16 @@ export default function Attendees( { eventId, initial, onCount, onData } ) {
 		if ( ! words.length ) {
 			return true;
 		}
+		// The booking code is found typed with or without its dash.
+		const code = row.code || '';
 		const text = fold(
-			[ row.name, row.email, ...( row.guests || [] ) ].join( ' ' )
+			[
+				row.name,
+				row.email,
+				...( row.guests || [] ),
+				code,
+				code.replace( '-', '' ),
+			].join( ' ' )
 		);
 		return words.every( ( word ) => text.includes( word ) );
 	};
@@ -838,6 +846,19 @@ export default function Attendees( { eventId, initial, onCount, onData } ) {
 										'Added by hand, with no email address.',
 										'rayetun-events-calendar'
 								  ) }
+						</p>
+					) }
+					{ row.code && (
+						<p className="rayec-attendee__note">
+							<strong>
+								{ __(
+									'Booking code:',
+									'rayetun-events-calendar'
+								) }
+							</strong>{ ' ' }
+							<span className="rayec-attendee__code">
+								{ row.code }
+							</span>
 						</p>
 					) }
 					{ row.access && (
@@ -1081,7 +1102,7 @@ export default function Attendees( { eventId, initial, onCount, onData } ) {
 							'rayetun-events-calendar'
 						) }
 						placeholder={ __(
-							'Find by name or email',
+							'Find by name, email or booking code',
 							'rayetun-events-calendar'
 						) }
 						value={ query }

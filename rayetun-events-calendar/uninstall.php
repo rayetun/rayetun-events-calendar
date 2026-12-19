@@ -34,6 +34,19 @@ if ( empty( $rayec_settings['delete_data'] ) ) {
 	return;
 }
 
+// Door volunteers keep their accounts with no role, so they can no longer
+// open anything: give them back to the site's default role instead.
+foreach ( get_users(
+	array(
+		'role'   => 'rayec_door_volunteer',
+		'fields' => 'ID',
+	)
+) as $rayec_volunteer ) {
+	$rayec_user = new WP_User( (int) $rayec_volunteer );
+	$rayec_user->set_role( (string) get_option( 'default_role', 'subscriber' ) );
+}
+remove_role( 'rayec_door_volunteer' );
+
 $rayec_posts = get_posts(
 	array(
 		'post_type'      => array( 'rayec_event', 'rayec_venue', 'rayec_organizer', 'rayec_speaker' ),

@@ -27,6 +27,7 @@ class Installer {
 		self::create_tables();
 		update_option( 'rayec_db_version', RAYEC_DB_VERSION, false );
 		update_option( 'rayec_flush_rewrite', 1, false );
+		Door_Staff::add_role();
 
 		if ( ! wp_next_scheduled( self::CRON_HOOK ) ) {
 			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', self::CRON_HOOK );
@@ -61,6 +62,8 @@ class Installer {
 			// A new version may add public URLs (such as programs), so refresh the rules once.
 			update_option( 'rayec_version', RAYEC_VERSION, false );
 			update_option( 'rayec_flush_rewrite', 1, false );
+			// The Door volunteer role came in 1.2.0.
+			Door_Staff::add_role();
 		}
 		if ( ! wp_next_scheduled( self::CRON_HOOK ) ) {
 			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', self::CRON_HOOK );

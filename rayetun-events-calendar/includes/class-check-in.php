@@ -232,6 +232,81 @@ class Check_In {
 	}
 
 	/**
+	 * The time the first of a booking arrived, such as "6:04 pm", or empty.
+	 *
+	 * @param object $row Registration.
+	 * @return string
+	 */
+	public static function clock( object $row ): string {
+		if ( 'attended' !== $row->status ) {
+			return '';
+		}
+		$data = json_decode( (string) $row->data, true );
+		$at   = is_array( $data ) ? (string) ( $data['arrived_at'] ?? '' ) : '';
+		return '' === $at ? '' : get_date_from_gmt( $at, Plugin::time_format() );
+	}
+
+	/**
+	 * What a tap did, for the row it was on and for the door to hear.
+	 *
+	 * "done" is a change this tap made. "already" is a tap that changed
+	 * nothing because another phone or the dashboard got there first: the
+	 * person at the door must not think this tap checked someone in, or
+	 * wonder why a number did not move.
+	 *
+	 * @param object $row     Registration, as it now is.
+	 * @param bool   $already Whether someone else changed it first.
+	 * @return array{kind: string, label: string, said: string}
+	 */
+	public static function outcome( object $row, bool $already ): array {
+		$here   = self::arrived_places( $row );
+		$places = max( 1, (int) $row->places );
+		$name   = (string) $row->name;
+		if ( ! $already ) {
+			if ( 0 === $here ) {
+				$label = __( 'No longer checked in', 'rayetun-events-calendar' );
+			} elseif ( $here < $places ) {
+				/* translators: 1: places that have arrived, 2: places booked. */
+				$label = sprintf( __( '%1$d of %2$d here', 'rayetun-events-calendar' ), $here, $places );
+			} else {
+				$label = __( 'Checked in', 'rayetun-events-calendar' );
+			}
+			return array(
+				'kind'  => 0 === $here ? 'undone' : 'done',
+				'label' => $label,
+				'said'  => self::said( $row ),
+			);
+		}
+
+		$clock = self::clock( $row );
+		if ( $here >= $places ) {
+			$label = '' !== $clock
+				/* translators: %s: time of arrival, such as 6:04 pm. */
+				? sprintf( __( 'Already here, checked in at %s', 'rayetun-events-calendar' ), $clock )
+				: __( 'Already here', 'rayetun-events-calendar' );
+			$said = '' !== $clock
+				/* translators: 1: person's name, 2: time of arrival. */
+				? sprintf( __( 'Already here: %1$s was checked in at %2$s.', 'rayetun-events-calendar' ), $name, $clock )
+				/* translators: %s: person's name. */
+				: sprintf( __( 'Already here: %s was checked in before.', 'rayetun-events-calendar' ), $name );
+		} elseif ( $here > 0 ) {
+			/* translators: 1: places that have arrived, 2: places booked. */
+			$label = sprintf( __( 'Changed on another device: %1$d of %2$d here', 'rayetun-events-calendar' ), $here, $places );
+			/* translators: %s: what is true now, such as "2 of 3 in Ben's booking are here." */
+			$said = sprintf( __( 'Someone else got there first. %s', 'rayetun-events-calendar' ), self::said( $row ) );
+		} else {
+			$label = __( 'Changed on another device: not checked in', 'rayetun-events-calendar' );
+			/* translators: %s: person's name. */
+			$said = sprintf( __( 'Someone else got there first. %s is not checked in.', 'rayetun-events-calendar' ), $name );
+		}
+		return array(
+			'kind'  => 'already',
+			'label' => $label,
+			'said'  => $said,
+		);
+	}
+
+	/**
 	 * How many have arrived on a date, counted in places, since a booking
 	 * for three is three people at the door.
 	 *
@@ -316,7 +391,7 @@ class Check_In {
 	 */
 	private static function event_or_die( int $event_id ): array {
 		$event = $event_id ? Event::get( $event_id ) : null;
-		if ( ! $event || ! current_user_can( 'edit_post', $event_id ) ) {
+		if ( ! $event || ! Door_Staff::can( $event_id ) ) {
 			wp_die( esc_html__( 'That event no longer exists, or you are not allowed to see who is booked on it.', 'rayetun-events-calendar' ), '', array( 'response' => 403 ) );
 		}
 		return $event;
@@ -367,12 +442,23 @@ class Check_In {
 
 		$id     = isset( $_POST['registration'] ) ? absint( wp_unslash( $_POST['registration'] ) ) : 0;
 		$places = isset( $_POST['places'] ) ? absint( wp_unslash( $_POST['places'] ) ) : null;
-		$json   = ! empty( $_POST['js'] );
-		$row    = Registrations::get( $id );
+		// How many the page showed as here when it was pressed. When that is
+		// no longer true, another phone or the dashboard changed the booking
+		// first, and this press would undo or repeat their change: nothing
+		// is changed, and the door is told how things stand.
+		$from    = isset( $_POST['from'] ) ? absint( wp_unslash( $_POST['from'] ) ) : null;
+		$json    = ! empty( $_POST['js'] );
+		$row     = Registrations::get( $id );
+		$already = false;
 
 		$result = new WP_Error( 'rayec_not_found', __( 'That registration no longer exists.', 'rayetun-events-calendar' ) );
 		if ( $row && (int) $row->event_id === $event_id ) {
-			$result = null !== $places ? self::mark_places( $id, $places ) : self::mark( $id, ! empty( $_POST['arrived'] ) );
+			if ( null !== $from && self::arrived_places( $row ) !== $from ) {
+				$result  = $row;
+				$already = true;
+			} else {
+				$result = null !== $places ? self::mark_places( $id, $places ) : self::mark( $id, ! empty( $_POST['arrived'] ) );
+			}
 		}
 
 		$start = $row ? (string) $row->occurrence_start : '';
@@ -381,12 +467,22 @@ class Check_In {
 				wp_send_json_error( array( 'message' => $result->get_error_message() ), 409 );
 			}
 			list( $all ) = self::dates( $event, $start );
-			wp_send_json_success( self::state( $event, $all[ $start ] ?? array(), self::is_open( $event, $start ) ) + array( 'message' => self::said( $result ) ) );
+			$outcome     = self::outcome( $result, $already );
+			wp_send_json_success(
+				self::state( $event, $all[ $start ] ?? array(), self::is_open( $event, $start ) ) + array(
+					'person'  => $id,
+					'outcome' => $outcome['kind'],
+					'result'  => $outcome['label'],
+					'message' => $outcome['said'],
+				)
+			);
 		}
 
 		$back = self::url( $event_id, $start );
 		if ( is_wp_error( $result ) ) {
 			$back = add_query_arg( 'problem', rawurlencode( $result->get_error_code() ), $back );
+		} elseif ( $already ) {
+			$back = add_query_arg( 'already', $id, $back );
 		}
 		wp_safe_redirect( $back . '#rayec-person-' . $id );
 		exit;
@@ -418,7 +514,7 @@ class Check_In {
 						'count'    => __( '%1$d of %2$d here', 'rayetun-events-calendar' ),
 						/* translators: %d: number of people shown by the search. */
 						'found'    => __( '%d found', 'rayetun-events-calendar' ),
-						'none'     => __( 'Nobody by that name is booked on this date.', 'rayetun-events-calendar' ),
+						'none'     => __( 'Nobody by that name or code is booked on this date.', 'rayetun-events-calendar' ),
 						'failed'   => __( 'That did not go through. Check the connection and try again.', 'rayetun-events-calendar' ),
 						'everyone' => __( 'Everyone is here.', 'rayetun-events-calendar' ),
 					),
@@ -467,6 +563,14 @@ class Check_In {
 			);
 			echo '<p class="rayec-checkin__notice" role="alert">' . esc_html( $messages[ $problem ] ?? __( 'That registration no longer exists.', 'rayetun-events-calendar' ) ) . '</p>';
 		}
+		// A press that changed nothing, because someone else got there first.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only picks which message to show after a redirect.
+		$already = isset( $_GET['already'] ) ? absint( wp_unslash( $_GET['already'] ) ) : 0;
+		foreach ( $already ? $rows : array() as $row ) {
+			if ( (int) $row->id === $already ) {
+				echo '<p class="rayec-checkin__notice rayec-checkin__notice--already" role="alert">' . esc_html( self::outcome( $row, true )['said'] ) . '</p>';
+			}
+		}
 
 		if ( ! $rows ) {
 			echo '<p class="rayec-checkin__notice">' . esc_html__( 'Nobody is booked on this event yet.', 'rayetun-events-calendar' ) . '</p>';
@@ -476,7 +580,7 @@ class Check_In {
 
 		if ( $rows ) {
 			echo '<div class="rayec-checkin__tools" hidden data-rayec-tools>';
-			echo '<label for="rayec-checkin-find">' . esc_html__( 'Find a name', 'rayetun-events-calendar' ) . '</label>';
+			echo '<label for="rayec-checkin-find">' . esc_html__( 'Find a name or booking code', 'rayetun-events-calendar' ) . '</label>';
 			echo '<input type="search" id="rayec-checkin-find" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="rayec-checkin-found">';
 			echo '<p id="rayec-checkin-found" class="rayec-checkin__found" data-rayec-found></p>';
 			echo '<label class="rayec-checkin__waiting"><input type="checkbox" data-rayec-waiting> ' . esc_html__( 'Only people not here yet', 'rayetun-events-calendar' ) . '</label>';
@@ -497,7 +601,11 @@ class Check_In {
 		if ( '' !== $start ) {
 			echo '<a href="' . esc_url( Door_List::url( (int) $event['id'], $start ) ) . '">' . esc_html__( 'Printable door list', 'rayetun-events-calendar' ) . '</a>';
 		}
-		echo '<a href="' . esc_url( admin_url( 'admin.php?page=rayec#/events/' . (int) $event['id'] . '/people' ) ) . '">' . esc_html__( 'Back to the dashboard', 'rayetun-events-calendar' ) . '</a>';
+		if ( current_user_can( 'edit_post', (int) $event['id'] ) ) {
+			echo '<a href="' . esc_url( admin_url( 'admin.php?page=rayec#/events/' . (int) $event['id'] . '/people' ) ) . '">' . esc_html__( 'Back to the dashboard', 'rayetun-events-calendar' ) . '</a>';
+		} else {
+			echo '<a href="' . esc_url( Door_Staff::url() ) . '">' . esc_html__( 'All events at the door', 'rayetun-events-calendar' ) . '</a>';
+		}
 		echo '</footer>';
 
 		wp_print_scripts( 'rayec-check-in' );
@@ -530,9 +638,20 @@ class Check_In {
 		if ( 'pending' === $row->status ) {
 			$meta[] = __( 'Pending', 'rayetun-events-calendar' );
 		}
+		$code = Booking_Code::shows( $row );
+		if ( $code ) {
+			/* translators: %s: booking code, such as K4F9-QX2M. */
+			$meta[] = sprintf( __( 'code %s', 'rayetun-events-calendar' ), Booking_Code::readable( $id ) );
+		}
 
-		// Searched by name, the guests' names and the email address.
-		$find = strtolower( remove_accents( implode( ' ', array_merge( array( $name, (string) $row->email ), $guests ) ) ) );
+		// Searched by name, the guests' names, the email address and the
+		// booking code, typed with or without its dash. A door volunteer
+		// does not need people's email addresses, so theirs are left out.
+		$email = current_user_can( 'edit_post', (int) $event['id'] ) ? (string) $row->email : '';
+		$find  = strtolower( remove_accents( implode( ' ', array_merge( array( $name, $email ), $guests ) ) ) );
+		if ( $code ) {
+			$find .= ' ' . Booking_Code::searchable( $id );
+		}
 
 		$state = $here ? ' is-here' : ( $count ? ' is-part' : '' );
 		$html  = '<li class="rayec-checkin__person' . $state . ( (int) $row->places > 1 ? ' is-many' : '' ) . '" id="rayec-person-' . $id . '" data-rayec-person="' . $id . '" data-rayec-count="' . $count . '" data-rayec-find="' . esc_attr( $find ) . '">';
@@ -541,7 +660,9 @@ class Check_In {
 		if ( '' !== trim( (string) $row->access_request ) ) {
 			$html .= '<span class="rayec-checkin__access"><strong>' . esc_html__( 'Access:', 'rayetun-events-calendar' ) . '</strong> ' . esc_html( trim( (string) $row->access_request ) ) . '</span>';
 		}
-		$html .= '<span class="rayec-checkin__time" data-rayec-time>' . esc_html( self::arrived_time( $row ) ) . '</span></div>';
+		$html .= '<span class="rayec-checkin__time" data-rayec-time>' . esc_html( self::arrived_time( $row ) ) . '</span>';
+		// What the last tap on this row did, filled in by the page's script.
+		$html .= '<span class="rayec-checkin__result" data-rayec-result hidden></span></div>';
 
 		$html .= '<div class="rayec-checkin__act" data-rayec-act>' . self::controls( $event, $row, $open ) . '</div>';
 		return $html . '</li>';
@@ -570,6 +691,7 @@ class Check_In {
 		$fields = '<input type="hidden" name="action" value="rayec_check_in_mark">'
 			. '<input type="hidden" name="event" value="' . (int) $event['id'] . '">'
 			. '<input type="hidden" name="registration" value="' . $id . '">'
+			. '<input type="hidden" name="from" value="' . $here . '">'
 			. '<input type="hidden" name="_wpnonce" value="' . esc_attr( wp_create_nonce( 'rayec_check_in_' . (int) $event['id'] ) ) . '">';
 		$form   = static function ( int $to, string $control, string $inner, string $classes, bool $off = false ) use ( $fields ): string {
 			return '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . $fields

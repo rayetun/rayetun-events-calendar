@@ -166,6 +166,11 @@
 	font-size: 15px;
 }
 
+.rayec-door__code {
+	font-variant-numeric: tabular-nums;
+	letter-spacing: 0.04em;
+}
+
 .rayec-door__foot {
 	margin-top: 20px;
 	color: #444;

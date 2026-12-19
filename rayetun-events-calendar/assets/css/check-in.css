@@ -420,3 +420,140 @@
 		padding: 20px max(24px, calc((100% - 688px) / 2)) 16px;
 	}
 }
+
+/*
+ * What the last tap on a row did, large enough to read at arm's length:
+ * green for a change, amber when another phone or the dashboard got there
+ * first. Said in words with a sign before it, not by colour alone.
+ */
+.rayec-checkin {
+	--ci-done: #e7f6ee;
+	--ci-done-text: #05603a;
+	--ci-already: #fef3c7;
+	--ci-already-text: #7a3e00;
+}
+
+@media (prefers-color-scheme: dark) {
+	.rayec-checkin {
+		--ci-done: #0f3d2e;
+		--ci-done-text: #a6f4c5;
+		--ci-already: #4a3208;
+		--ci-already-text: #fde68a;
+	}
+}
+
+.rayec-checkin__result {
+	align-self: flex-start;
+	margin-top: 6px;
+	padding: 4px 10px;
+	border-radius: 8px;
+	font-size: 18px;
+	font-weight: 700;
+	line-height: 1.3;
+}
+
+.rayec-checkin__result[hidden] {
+	display: none;
+}
+
+.rayec-checkin__result.is-done {
+	background: var(--ci-done);
+	color: var(--ci-done-text);
+}
+
+/* A row already green needs the badge to stand apart from it. */
+.is-here .rayec-checkin__result.is-done {
+	background: var(--ci-surface);
+}
+
+.rayec-checkin__result.is-done::before {
+	content: "✓ ";
+}
+
+.rayec-checkin__result.is-already {
+	background: var(--ci-already);
+	color: var(--ci-already-text);
+}
+
+.rayec-checkin__result.is-already::before {
+	content: "! ";
+}
+
+.rayec-checkin__result.is-undone {
+	border: 1px solid var(--ci-border);
+	color: var(--ci-muted);
+}
+
+.rayec-checkin__notice--already {
+	border-color: transparent;
+	background: var(--ci-already);
+	color: var(--ci-already-text);
+}
+
+.rayec-checkin__notice--already[role="alert"] {
+	background: var(--ci-already);
+	color: var(--ci-already-text);
+}
+
+@media (forced-colors: active) {
+	.rayec-checkin__result {
+		border: 2px solid CanvasText;
+	}
+}
+
+/*
+ * "At the door": a door volunteer's own page, today's events and the week
+ * ahead, each a card with its check-in page and door list.
+ */
+.rayec-today__heading {
+	margin: 20px 0 10px;
+	font-size: 18px;
+}
+
+.rayec-today__heading:first-child {
+	margin-top: 0;
+}
+
+.rayec-today__list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.rayec-today__item {
+	margin-bottom: 10px;
+	padding: 14px 16px;
+	border: 1px solid var(--ci-border);
+	border-radius: 14px;
+	background: var(--ci-surface);
+}
+
+.rayec-today__title {
+	margin: 0 0 2px;
+	font-size: 20px;
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+}
+
+.rayec-today__links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px 20px;
+	align-items: center;
+	margin: 12px 0 0;
+}
+
+/* A link drawn as the page's main button. */
+.rayec-checkin a.rayec-checkin__button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--ci-primary-text);
+	text-decoration: none;
+}
+
+/* A date still to come: there to look at, so quieter than today's. */
+.rayec-checkin a.rayec-checkin__button.is-quiet {
+	background: transparent;
+	color: var(--ci-text);
+}

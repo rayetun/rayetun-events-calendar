@@ -380,10 +380,21 @@ class Courses {
 	 *
 	 * @param array<string, mixed> $event Event.
 	 * @param object[]             $rows  Bookings.
+	 * @param bool                 $codes Whether to add each booking's code.
 	 * @return string[]
 	 */
-	private static function date_lines( array $event, array $rows ): array {
-		return array_map( static fn( $row ) => '- ' . Registrations::when( $event, (string) $row->occurrence_start ), $rows );
+	private static function date_lines( array $event, array $rows, bool $codes = false ): array {
+		return array_map(
+			static function ( $row ) use ( $event, $codes ): string {
+				$line = '- ' . Registrations::when( $event, (string) $row->occurrence_start );
+				if ( $codes && Booking_Code::shows( $row ) ) {
+					/* translators: 1: date and time, 2: booking code, such as K4F9-QX2M. */
+					$line = sprintf( __( '%1$s (code %2$s)', 'rayetun-events-calendar' ), $line, Booking_Code::readable( (int) $row->id ) );
+				}
+				return $line;
+			},
+			$rows
+		);
 	}
 
 	/**
@@ -410,7 +421,8 @@ class Courses {
 			sprintf( _n( 'You have a place at %1$s on its %2$d date:', 'You have a place at %1$s on all %2$d dates:', $count, 'rayetun-events-calendar' ), $event['title'], $count ),
 			'',
 		);
-		$lines = array_merge( $lines, self::date_lines( $event, $rows ), array( '' ) );
+		// Each date is a booking of its own, with its own code for the door.
+		$lines = array_merge( $lines, self::date_lines( $event, $rows, true ), array( '' ) );
 		$where = Registrations::where_text( $event );
 		if ( '' !== $where ) {
 			/* translators: %s: venue or "Online". */

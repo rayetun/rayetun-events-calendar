@@ -921,6 +921,10 @@ final class My_Bookings {
 		if ( 'confirmed' !== $row->status ) {
 			$facts[] = 'waitlisted' === $row->status ? __( 'on the waiting list', 'rayetun-events-calendar' ) : __( 'not confirmed yet', 'rayetun-events-calendar' );
 		}
+		if ( Booking_Code::shows( $row ) ) {
+			/* translators: %s: booking code, such as K4F9-QX2M. */
+			$facts[] = sprintf( __( 'booking code %s', 'rayetun-events-calendar' ), Booking_Code::readable( $reg ) );
+		}
 
 		$html  = '<li class="rayec-mine__date"><div class="rayec-mine__info">';
 		$html .= '<p class="rayec-mine__when">' . Frontend::icon( 'calendar' ) . esc_html( $when ) . '</p>';

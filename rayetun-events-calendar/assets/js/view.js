@@ -69,28 +69,33 @@ store( 'rayec', {
 	actions: {
 		/**
 		 * A date was chosen in the booking form: the details beside the form
-		 * (the split template) follow it. Each option carries its own words,
-		 * written by the server, so nothing is worked out here.
+		 * (the split template) and the ticket stub follow it. Each option
+		 * carries its own words, written by the server, so nothing is worked
+		 * out here.
 		 *
 		 * @param {Event} event Change.
 		 */
 		pick( event ) {
 			const select = event.target;
-			const option = select && select.selectedOptions && select.selectedOptions[ 0 ];
-			const card = select && select.closest && select.closest( '.rayec-book' );
+			const option =
+				select && select.selectedOptions && select.selectedOptions[ 0 ];
+			const card =
+				select && select.closest && select.closest( '.rayec-book' );
 			if ( ! option || ! card ) {
 				return;
 			}
-			[ 'date', 'time', 'places' ].forEach( ( key ) => {
-				if ( undefined === option.dataset[ key ] ) {
-					return;
-				}
-				card.querySelectorAll( `[data-rayec-pick="${ key }"]` ).forEach(
-					( node ) => {
-						node.textContent = option.dataset[ key ];
+			[ 'date', 'time', 'places', 'day', 'month', 'weekday' ].forEach(
+				( key ) => {
+					if ( undefined === option.dataset[ key ] ) {
+						return;
 					}
-				);
-			} );
+					card.querySelectorAll(
+						`[data-rayec-pick="${ key }"]`
+					).forEach( ( node ) => {
+						node.textContent = option.dataset[ key ];
+					} );
+				}
+			);
 			if ( undefined !== option.dataset.fill ) {
 				card.querySelectorAll( '[data-rayec-pick="fill"]' ).forEach(
 					( node ) => {
@@ -111,12 +116,15 @@ store( 'rayec', {
 		 */
 		navigate: withSyncEvent( function* ( event ) {
 			const link =
-				event.target.closest && event.target.closest( 'a[data-rayec-nav]' );
+				event.target.closest &&
+				event.target.closest( 'a[data-rayec-nav]' );
 			if ( ! link || ! plainClick( event ) ) {
 				return;
 			}
 			event.preventDefault();
-			const { actions } = yield import( '@wordpress/interactivity-router' );
+			const { actions } = yield import(
+				'@wordpress/interactivity-router'
+			);
 			yield actions.navigate( link.href );
 			updated();
 		} ),
@@ -142,7 +150,9 @@ store( 'rayec', {
 			} );
 			url.search = params.toString();
 
-			const { actions } = yield import( '@wordpress/interactivity-router' );
+			const { actions } = yield import(
+				'@wordpress/interactivity-router'
+			);
 			yield actions.navigate( url.href );
 			updated();
 		} ),
@@ -207,7 +217,10 @@ store( 'rayec', {
 				}
 			} catch ( error ) {}
 
-			if ( to && ( to.origin !== here.origin || to.pathname !== here.pathname ) ) {
+			if (
+				to &&
+				( to.origin !== here.origin || to.pathname !== here.pathname )
+			) {
 				window.location.assign( to.href );
 				return;
 			}
@@ -218,7 +231,9 @@ store( 'rayec', {
 				return;
 			}
 
-			const { actions } = yield import( '@wordpress/interactivity-router' );
+			const { actions } = yield import(
+				'@wordpress/interactivity-router'
+			);
 			if ( to ) {
 				to.hash = '';
 				yield actions.navigate( to.href, {
@@ -243,7 +258,9 @@ store( 'rayec', {
 
 			// Say what happened, the way the page would after a reload: focus
 			// the message, which a screen reader then reads out.
-			yield new Promise( ( resolve ) => window.requestAnimationFrame( resolve ) );
+			yield new Promise( ( resolve ) =>
+				window.requestAnimationFrame( resolve )
+			);
 			const message =
 				document.getElementById( `rayec-register-errors-${ id }` ) ||
 				document.getElementById( `rayec-register-status-${ id }` );
@@ -284,7 +301,9 @@ store( 'rayec', {
 			// An add-on's own places field (tickets, say) says when the total changes.
 			if ( form && ! form.dataset.rayecPlaces ) {
 				form.dataset.rayecPlaces = '1';
-				form.addEventListener( 'rayec-places', () => showGuests( form ) );
+				form.addEventListener( 'rayec-places', () =>
+					showGuests( form )
+				);
 			}
 		},
 	},

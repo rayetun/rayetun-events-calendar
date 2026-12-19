@@ -61,7 +61,7 @@ class Door_List {
 		check_admin_referer( 'rayec_door_list_' . $event_id );
 
 		$event = $event_id ? Event::get( $event_id ) : null;
-		if ( ! $event || ! current_user_can( 'edit_post', $event_id ) ) {
+		if ( ! $event || ! Door_Staff::can( $event_id ) ) {
 			wp_die( esc_html__( 'That event no longer exists, or you are not allowed to see who is booked on it.', 'rayetun-events-calendar' ), '', array( 'response' => 403 ) );
 		}
 
@@ -197,6 +197,10 @@ class Door_List {
 			}
 			if ( 'pending' === $row->status ) {
 				$html .= '<span class="rayec-door__with">' . esc_html__( 'Pending', 'rayetun-events-calendar' ) . '</span>';
+			}
+			if ( Booking_Code::shows( $row ) ) {
+				/* translators: %s: booking code, such as K4F9-QX2M. */
+				$html .= '<span class="rayec-door__with rayec-door__code">' . esc_html( sprintf( __( 'Code %s', 'rayetun-events-calendar' ), Booking_Code::readable( (int) $row->id ) ) ) . '</span>';
 			}
 			$html .= '</td><td class="rayec-door__num">' . (int) $row->places . '</td>';
 			$html .= '<td>' . esc_html( trim( (string) $row->access_request ) ) . '</td></tr>';

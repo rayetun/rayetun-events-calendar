@@ -33,6 +33,7 @@ class Plugin {
 		Booking_Lock::init();
 		Door_List::init();
 		Check_In::init();
+		Door_Staff::init();
 		My_Bookings::init();
 		Reminders::init();
 		Rest::init();
@@ -110,6 +111,12 @@ class Plugin {
 			// "designed": HTML and plain text together; "plain": the text alone.
 			'email_style'       => 'designed',
 			'booking_layout'    => 'card',
+			// The ticket template's colours; empty follows the accent and the theme.
+			'ticket_stub'       => '',
+			'ticket_stub_text'  => '',
+			'ticket_highlight'  => '',
+			'ticket_paper'      => '',
+			'ticket_paper_text' => '',
 		);
 
 		/**
@@ -174,7 +181,7 @@ class Plugin {
 		if ( isset( $input['theme'] ) && in_array( $input['theme'], array( 'inherit', 'light', 'dark', 'system', 'contrast' ), true ) ) {
 			$current['theme'] = $input['theme'];
 		}
-		foreach ( array( 'accent', 'accent_text' ) as $colour ) {
+		foreach ( array( 'accent', 'accent_text', 'ticket_stub', 'ticket_stub_text', 'ticket_highlight', 'ticket_paper', 'ticket_paper_text' ) as $colour ) {
 			if ( isset( $input[ $colour ] ) ) {
 				$current[ $colour ] = (string) sanitize_hex_color( (string) $input[ $colour ] );
 			}

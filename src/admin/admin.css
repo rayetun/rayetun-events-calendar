@@ -2046,7 +2046,9 @@ input.rayec-input--num {
 
 /* Destructive buttons use the theme's own danger colour so they stay readable on dark. */
 .rayec-admin .components-button.is-destructive:not(.is-primary),
-.rayec-app-screen .components-modal__frame .components-button.is-destructive:not(.is-primary) {
+.rayec-app-screen
+	.components-modal__frame
+	.components-button.is-destructive:not(.is-primary) {
 	color: var(--rayec-danger);
 }
 
@@ -3347,7 +3349,9 @@ a.rayec-attendee__email {
 }
 
 .rayec-attendees .components-button.rayec-chip:focus-visible {
-	box-shadow: 0 0 0 2px var(--rayec-surface), 0 0 0 4px var(--rayec-primary);
+	box-shadow:
+		0 0 0 2px var(--rayec-surface),
+		0 0 0 4px var(--rayec-primary);
 }
 
 .rayec-chip__count {
@@ -3362,7 +3366,10 @@ a.rayec-attendee__email {
 }
 
 .rayec-attendees .components-button.rayec-attendees__details.is-pressed,
-.rayec-attendees .components-button.rayec-attendees__details.is-pressed:hover:not(:disabled) {
+.rayec-attendees
+	.components-button.rayec-attendees__details.is-pressed:hover:not(
+		:disabled
+	) {
 	background: var(--rayec-tint);
 	color: var(--rayec-primary-strong);
 }
@@ -3854,14 +3861,16 @@ a.rayec-attendee__email {
 /* A colour pair that does not reach 4.5:1, said beside the picker. */
 .rayec-warning {
 	margin: 8px 0 0;
-	color: #8a2424;
+	color: var(--rayec-danger, #8a2424);
 	font-weight: 600;
 }
 
 /* Site Health warnings on Home. */
 .rayec-health {
 	border-color: var(--rayec-amber);
-	box-shadow: inset 3px 0 0 var(--rayec-amber), var(--rayec-shadow);
+	box-shadow:
+		inset 3px 0 0 var(--rayec-amber),
+		var(--rayec-shadow);
 }
 
 .rayec-health .rayec-panel__title svg {
@@ -3926,4 +3935,95 @@ a.rayec-attendee__email {
 	width: 100%;
 	height: 640px;
 	border: 0;
+}
+
+/* Settings: the ticket's colours, with a small preview drawn in them. */
+.rayec-ticket-setup {
+	display: grid;
+	gap: 20px;
+	margin-top: 8px;
+}
+
+.rayec-ticket-preview {
+	display: grid;
+	max-width: 360px;
+	grid-template-columns: 38% 1fr;
+	overflow: hidden;
+	border-radius: 10px;
+	box-shadow:
+		0 8px 22px rgb(15 23 42 / 12%),
+		0 0 0 1px rgb(15 23 42 / 8%);
+	font-size: 12px;
+	line-height: 1.3;
+}
+
+.rayec-ticket-preview__stub {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-height: 150px;
+	padding: 14px;
+	border-inline-end: 2px dashed
+		color-mix(in srgb, currentColor 40%, transparent);
+}
+
+.rayec-ticket-preview__title {
+	font-size: 13px;
+	font-weight: 700;
+}
+
+.rayec-ticket-preview__day {
+	margin-top: auto;
+	font-size: 38px;
+	line-height: 0.95;
+}
+
+.rayec-ticket-preview__month {
+	font-weight: 700;
+}
+
+.rayec-ticket-preview__main {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 14px;
+}
+
+.rayec-ticket-preview__heading {
+	font-size: 13px;
+	font-weight: 700;
+}
+
+.rayec-ticket-preview__field {
+	height: 16px;
+	border: 1px solid currentColor;
+	border-radius: 4px;
+	opacity: 0.35;
+}
+
+.rayec-ticket-preview__button {
+	margin-top: auto;
+	padding: 6px;
+	border-radius: 4px;
+	font-weight: 600;
+	text-align: center;
+}
+
+.rayec-ticket-setup__pickers {
+	display: grid;
+	gap: 16px;
+}
+
+.rayec-ticket-setup__pickers {
+	grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+}
+
+.rayec-ticket-setup__picker .rayec-warning {
+	margin: 6px 0 0;
+}
+
+/* A booking code, read out at the door: steady letter widths. */
+.rayec-attendee__code {
+	font-variant-numeric: tabular-nums;
+	letter-spacing: 0.04em;
 }

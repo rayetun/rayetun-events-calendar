@@ -134,11 +134,17 @@ class WPBakery {
 							__( 'Card', 'rayetun-events-calendar' )                         => 'card',
 							__( 'Compact (one button)', 'rayetun-events-calendar' )         => 'compact',
 							__( 'Split (details beside the form)', 'rayetun-events-calendar' ) => 'split',
+							__( 'Ticket (the event on a stub beside the form)', 'rayetun-events-calendar' ) => 'ticket',
 						),
 						'std'        => '',
 					),
 					self::yes_no( 'show_event', __( 'Show the event at the top', 'rayetun-events-calendar' ), true, __( 'Its image, title, date and place, so the form makes sense on a page that does not describe the event.', 'rayetun-events-calendar' ) ),
 					self::yes_no( 'hints', __( 'Help under the fields', 'rayetun-events-calendar' ), true, __( 'Turned off, the help is hidden from view but still read out by screen readers.', 'rayetun-events-calendar' ) ),
+					self::ticket_colour( 'stub', __( 'Stub', 'rayetun-events-calendar' ), __( 'Empty uses the colour from Settings.', 'rayetun-events-calendar' ) ),
+					self::ticket_colour( 'stub_text', __( 'Text on the stub', 'rayetun-events-calendar' ), __( 'Empty picks white or near-black, whichever reads better on the stub.', 'rayetun-events-calendar' ) ),
+					self::ticket_colour( 'highlight', __( 'Day of the month', 'rayetun-events-calendar' ), __( 'The large date on the stub. It needs a contrast of 3:1 with the stub.', 'rayetun-events-calendar' ) ),
+					self::ticket_colour( 'paper', __( 'Form background', 'rayetun-events-calendar' ), __( 'Empty uses the colour from Settings.', 'rayetun-events-calendar' ) ),
+					self::ticket_colour( 'paper_text', __( 'Form text', 'rayetun-events-calendar' ), __( 'Empty picks white or near-black, whichever reads better on the form background.', 'rayetun-events-calendar' ) ),
 				),
 			),
 			array(
@@ -156,6 +162,24 @@ class WPBakery {
 			$elements[ $i ]['params']   = array_merge( $element['params'], self::look() );
 		}
 		return $elements;
+	}
+
+	/**
+	 * One of the ticket template's colours, on a tab of its own.
+	 *
+	 * @param string $name    Shortcode attribute.
+	 * @param string $heading Label.
+	 * @param string $help    Help.
+	 * @return array<string, mixed>
+	 */
+	private static function ticket_colour( string $name, string $heading, string $help ): array {
+		return array(
+			'type'        => 'colorpicker',
+			'heading'     => $heading,
+			'param_name'  => $name,
+			'description' => __( 'For the Ticket form style.', 'rayetun-events-calendar' ) . ' ' . $help,
+			'group'       => __( 'Ticket colours', 'rayetun-events-calendar' ),
+		);
 	}
 
 	/**

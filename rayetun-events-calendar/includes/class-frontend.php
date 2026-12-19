@@ -153,10 +153,21 @@ class Frontend {
 	 * @return array<string, mixed>
 	 */
 	public static function look_aliases( $atts ): array {
-		$atts = is_array( $atts ) ? $atts : array();
-		foreach ( array( 'accent_text', 'accenttext' ) as $alias ) {
-			if ( ! isset( $atts['accentText'] ) && isset( $atts[ $alias ] ) ) {
-				$atts['accentText'] = $atts[ $alias ];
+		$atts    = is_array( $atts ) ? $atts : array();
+		$aliases = array(
+			'accentText'      => array( 'accent_text', 'accenttext' ),
+			// The ticket template's colours, as [rayec_register stub="#123" stub_text="#fff" highlight="#fc0" paper="#fff" paper_text="#111"].
+			'ticketStub'      => array( 'stub', 'ticketstub' ),
+			'ticketStubText'  => array( 'stub_text', 'stubtext', 'ticketstubtext' ),
+			'ticketHighlight' => array( 'highlight', 'ticket_highlight', 'tickethighlight' ),
+			'ticketPaper'     => array( 'paper', 'ticketpaper' ),
+			'ticketPaperText' => array( 'paper_text', 'papertext', 'ticketpapertext' ),
+		);
+		foreach ( $aliases as $name => $spellings ) {
+			foreach ( $spellings as $alias ) {
+				if ( ! isset( $atts[ $name ] ) && isset( $atts[ $alias ] ) ) {
+					$atts[ $name ] = $atts[ $alias ];
+				}
 			}
 		}
 		return $atts;
@@ -212,6 +223,13 @@ class Frontend {
 			// Only the text: on the site's accent, or the calendar's own.
 			$style = '--rayec-on-accent:' . $text . ';';
 		}
+		$style .= self::ticket_vars(
+			(string) ( $atts['ticketStub'] ?? '' ),
+			(string) ( $atts['ticketStubText'] ?? '' ),
+			(string) ( $atts['ticketHighlight'] ?? '' ),
+			(string) ( $atts['ticketPaper'] ?? '' ),
+			(string) ( $atts['ticketPaperText'] ?? '' )
+		);
 		return array(
 			'class' => $class,
 			'style' => $style,
@@ -295,8 +313,18 @@ class Frontend {
 	public static function site_colours_css(): string {
 		$accent = sanitize_hex_color( (string) Plugin::setting( 'accent' ) );
 		$text   = sanitize_hex_color( (string) Plugin::setting( 'accent_text' ) );
+		// The ticket paints its own stub and paper, so its colours hold in
+		// the dark looks too; only high contrast keeps black and white.
+		$ticket = self::ticket_vars(
+			(string) Plugin::setting( 'ticket_stub' ),
+			(string) Plugin::setting( 'ticket_stub_text' ),
+			(string) Plugin::setting( 'ticket_highlight' ),
+			(string) Plugin::setting( 'ticket_paper' ),
+			(string) Plugin::setting( 'ticket_paper_text' )
+		);
+		$ticket = '' !== $ticket ? ':is(.rayec-cal,.rayec-single):not(.rayec-theme--contrast){' . $ticket . '}' : '';
 		if ( ! $accent && ! $text ) {
-			return '';
+			return $ticket;
 		}
 		$vars = $accent
 			? '--rayec-accent:' . $accent . ';--rayec-accent-strong:' . self::darker( $accent ) . ';--rayec-on-accent:' . ( $text ? $text : self::on_colour( $accent ) ) . ';'
@@ -307,6 +335,48 @@ class Frontend {
 		if ( $accent ) {
 			// Chosen for the whole site, so the theme's own buttons take it as well.
 			$css .= ':is(.rayec-cal,.rayec-single) .rayec-themebtn:not(.rayec-themebtn--outline){background:var(--rayec-accent);color:var(--rayec-on-accent);}';
+		}
+		return $css . $ticket;
+	}
+
+	/**
+	 * The ticket template's colours as custom properties. A text colour
+	 * left empty is worked out: white or near-black, whichever reads better
+	 * on the colour behind it. Worked out here, not with color-mix(), since
+	 * WordPress strips functions from a block's inline style.
+	 *
+	 * @param string $stub       Stub background.
+	 * @param string $stub_text  Text on the stub.
+	 * @param string $highlight  The large day of the month.
+	 * @param string $paper      Form side background.
+	 * @param string $paper_text Text on the form side.
+	 * @return string Empty when none is set.
+	 */
+	public static function ticket_vars( string $stub, string $stub_text, string $highlight, string $paper, string $paper_text ): string {
+		$stub       = (string) sanitize_hex_color( $stub );
+		$stub_text  = (string) sanitize_hex_color( $stub_text );
+		$highlight  = (string) sanitize_hex_color( $highlight );
+		$paper      = (string) sanitize_hex_color( $paper );
+		$paper_text = (string) sanitize_hex_color( $paper_text );
+
+		$css = '';
+		if ( $stub ) {
+			$css .= '--rayec-ticket-stub:' . $stub . ';--rayec-ticket-on-stub:' . ( $stub_text ? $stub_text : self::on_colour( $stub ) ) . ';';
+		} elseif ( $stub_text ) {
+			$css .= '--rayec-ticket-on-stub:' . $stub_text . ';';
+		}
+		if ( $highlight ) {
+			$css .= '--rayec-ticket-highlight:' . $highlight . ';';
+		} elseif ( $stub_text || $stub ) {
+			// A stub of one's own: the day takes its text colour, which is
+			// known to read on it, rather than a tint made for the default.
+			$css .= '--rayec-ticket-highlight:' . ( $stub_text ? $stub_text : self::on_colour( $stub ) ) . ';';
+		}
+		if ( $paper ) {
+			// A painted form side lifts off the page with a soft shadow.
+			$css .= '--rayec-ticket-paper:' . $paper . ';--rayec-ticket-on-paper:' . ( $paper_text ? $paper_text : self::on_colour( $paper ) ) . ';--rayec-ticket-shade:#0b1a1814;';
+		} elseif ( $paper_text ) {
+			$css .= '--rayec-ticket-on-paper:' . $paper_text . ';';
 		}
 		return $css;
 	}

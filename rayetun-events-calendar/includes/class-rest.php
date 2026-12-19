@@ -1184,6 +1184,8 @@ class Rest {
 			'waiting' => Approvals::waiting( $row ),
 			// Place in the line for its date, for a booking on the waiting list.
 			'line'    => 'waitlisted' === $row->status ? Waitlist::position( $row ) : 0,
+			// The code people give at the door, for a booking with a place.
+			'code'    => Booking_Code::shows( $row ) ? Booking_Code::readable( (int) $row->id ) : '',
 			'data'    => is_array( $data ) ? $data : array(),
 			'created' => get_date_from_gmt( (string) $row->created_utc, (string) get_option( 'date_format', 'F j, Y' ) . ' ' . Plugin::time_format() ),
 		);

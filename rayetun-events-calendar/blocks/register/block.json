@@ -48,6 +48,26 @@
 		"accentText": {
 			"type": "string",
 			"default": ""
+		},
+		"ticketStub": {
+			"type": "string",
+			"default": ""
+		},
+		"ticketStubText": {
+			"type": "string",
+			"default": ""
+		},
+		"ticketHighlight": {
+			"type": "string",
+			"default": ""
+		},
+		"ticketPaper": {
+			"type": "string",
+			"default": ""
+		},
+		"ticketPaperText": {
+			"type": "string",
+			"default": ""
 		}
 	},
 	"supports": {

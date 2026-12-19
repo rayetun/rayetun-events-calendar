@@ -368,6 +368,8 @@ class Email {
 					sprintf( __( 'Where: %s', 'rayetun-events-calendar' ), __( 'Community Hall, Main Street', 'rayetun-events-calendar' ) ),
 					/* translators: %d: number of places. */
 					sprintf( __( 'Places: %d', 'rayetun-events-calendar' ), 2 ),
+					/* translators: %s: booking code, such as K4F9-QX2M. */
+					sprintf( __( 'Booking code: %s', 'rayetun-events-calendar' ), 'K4F9-QX2M' ),
 					'',
 					__( 'You told us about your access requirements:', 'rayetun-events-calendar' ),
 					__( 'Step-free access, please.', 'rayetun-events-calendar' ),

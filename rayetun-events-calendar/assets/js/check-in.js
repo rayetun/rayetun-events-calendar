@@ -30,6 +30,7 @@
 	var count = document.querySelector( '[data-rayec-count]' );
 	var bar = document.querySelector( '[data-rayec-bar]' );
 	var busy = 0;
+	var lastResult = null;
 
 	function format( template ) {
 		var args = Array.prototype.slice.call( arguments, 1 );
@@ -96,6 +97,34 @@
 			if ( again ) {
 				again.focus();
 			}
+		}
+	}
+
+	// What a tap did, large on its row: "Checked in", or "Already here,
+	// checked in at 6:04 pm" when another phone got there first. It stays
+	// until the next tap, so it is there whenever the person looks down.
+	// A short buzz says the same to a hand busy with the door: one for a
+	// change, two for one that was already made.
+	function showResult( item, data ) {
+		if ( lastResult && lastResult !== item ) {
+			var old = lastResult.querySelector( '[data-rayec-result]' );
+			if ( old ) {
+				old.hidden = true;
+				old.textContent = '';
+			}
+		}
+		lastResult = item;
+		var line = item.querySelector( '[data-rayec-result]' );
+		if ( ! line || ! data.result ) {
+			return;
+		}
+		line.textContent = data.result;
+		line.className = 'rayec-checkin__result is-' + data.outcome;
+		line.hidden = false;
+		if ( window.navigator.vibrate ) {
+			window.navigator.vibrate(
+				data.outcome === 'already' ? [ 60, 90, 60 ] : 40
+			);
 		}
 	}
 
@@ -189,6 +218,7 @@
 					return;
 				}
 				showState( result.json.data );
+				showResult( item, result.json.data );
 				say(
 					result.json.data.message +
 						' ' +

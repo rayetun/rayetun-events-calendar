@@ -687,7 +687,7 @@ class Registrations {
 	 * @param array<string, mixed> $event    Event.
 	 * @param int                  $limit    How many dates.
 	 * @param bool                 $bookable Only dates the public can still book: those before their closing time.
-	 * @return array<int, array{start: string, label: string, short: string, date: string, time: string, taken: int, left: int|null}>
+	 * @return array<int, array{start: string, label: string, short: string, date: string, time: string, day: string, month: string, weekday: string, taken: int, left: int|null}>
 	 */
 	public static function upcoming_dates( array $event, int $limit = 12, bool $bookable = false ): array {
 		global $wpdb;
@@ -709,15 +709,19 @@ class Registrations {
 			$held  = $taken[ $row->start_local ] ?? 0;
 			$parts = Occurrences::split_range( $times[0], $times[1], (bool) $event['all_day'] );
 			$out[] = array(
-				'start' => (string) $row->start_local,
-				'label' => Occurrences::format_range( $times[0], $times[1], (bool) $event['all_day'] ),
+				'start'   => (string) $row->start_local,
+				'label'   => Occurrences::format_range( $times[0], $times[1], (bool) $event['all_day'] ),
 				// The start alone, for the date picker, where the whole range does not fit.
-				'short' => wp_date( 'l, ' . $format, $times[0]->getTimestamp(), $times[0]->getTimezone() ),
+				'short'   => wp_date( 'l, ' . $format, $times[0]->getTimestamp(), $times[0]->getTimezone() ),
 				// The day and the time apart, for the details beside the form.
-				'date'  => $parts['date'],
-				'time'  => $parts['time'],
-				'taken' => $held,
-				'left'  => $capacity ? max( 0, $capacity - $held ) : null,
+				'date'    => $parts['date'],
+				'time'    => $parts['time'],
+				// The date in pieces, for the ticket stub's large day of the month.
+				'day'     => wp_date( 'j', $times[0]->getTimestamp(), $times[0]->getTimezone() ),
+				'month'   => wp_date( 'F Y', $times[0]->getTimestamp(), $times[0]->getTimezone() ),
+				'weekday' => wp_date( 'l', $times[0]->getTimestamp(), $times[0]->getTimezone() ),
+				'taken'   => $held,
+				'left'    => $capacity ? max( 0, $capacity - $held ) : null,
 			);
 		}
 		return $out;
@@ -1254,6 +1258,10 @@ class Registrations {
 			/* translators: %s: names of the others in the booking. */
 			$lines[] = sprintf( __( 'With: %s', 'rayetun-events-calendar' ), wp_sprintf_l( '%l', $guests ) );
 		}
+		if ( Booking_Code::shows( $row ) ) {
+			/* translators: %s: booking code, such as K4F9-QX2M. */
+			$lines[] = sprintf( __( 'Booking code: %s', 'rayetun-events-calendar' ), Booking_Code::readable( (int) $row->id ) );
+		}
 		/**
 		 * Filters the details of a booking in its confirmation email, after
 		 * the date, place, places and names, such as to list the tickets
@@ -1575,6 +1583,7 @@ class Registrations {
 			'card'    => __( 'Card: the form in a panel, ready to fill in', 'rayetun-events-calendar' ),
 			'compact' => __( 'Compact: one Register button that opens the form', 'rayetun-events-calendar' ),
 			'split'   => __( 'Split: the event details beside the form', 'rayetun-events-calendar' ),
+			'ticket'  => __( 'Ticket: the event on a ticket stub beside the form', 'rayetun-events-calendar' ),
 		);
 	}
 
@@ -2658,13 +2667,13 @@ class Registrations {
 
 		// Someone who came to cancel sees only that, not the form to book again.
 		if ( ( '' !== Frontend::param( 'rayec_cancel' ) || empty( $event['rsvp']['enabled'] ) ) ) {
-			return '' !== $status ? '<section class="rayec-section rayec-rsvp" id="rayec-register-' . $id . '"><div class="rayec-book rayec-book--' . $layout . '">' . $status . '</div></section>' : '';
+			return '' !== $status ? '<section class="rayec-section rayec-rsvp" id="rayec-register-' . $id . '"><div class="rayec-book rayec-book--' . self::frame( $layout ) . '">' . $status . '</div></section>' : '';
 		}
 
 		// Someone who came from their manage link sees their booking.
 		$manage = Frontend::param( 'rayec_manage' );
 		if ( '' !== $manage ) {
-			return '<section class="rayec-section rayec-rsvp" id="rayec-register-' . $id . '"><div class="rayec-book rayec-book--' . $layout . '">' . self::manage_panel( $event, $manage ) . '</div></section>';
+			return '<section class="rayec-section rayec-rsvp" id="rayec-register-' . $id . '"><div class="rayec-book rayec-book--' . self::frame( $layout ) . '">' . self::manage_panel( $event, $manage ) . '</div></section>';
 		}
 		// "Already booked?" is offered wherever someone could hold a place.
 		$lookup = self::is_open( $event ) && ! self::not_open_yet( $event ) ? self::manage_box( $event ) : '';
@@ -2673,10 +2682,14 @@ class Registrations {
 		// form is sent in the background and only this card is redrawn. The
 		// form works the same without it.
 		wp_enqueue_script_module( 'rayec-view' );
-		$open  = '<section class="rayec-section rayec-rsvp" id="rayec-register-' . $id . '" aria-labelledby="rayec-register-title-' . $id . '" data-wp-interactive="rayec" data-wp-router-region="rayec-book-' . $id . '" ' . wp_interactivity_data_wp_context( array( 'busy' => false ) ) . ' data-wp-on--submit="actions.book">';
-		$open .= '<div class="rayec-book rayec-book--' . $layout . ( $intro ? ' has-intro' : '' ) . '">';
-		$dates = self::accepting( $event ) ? self::upcoming_dates( $event, 12, true ) : array();
-		$head  = self::head( $event, $dates, $times, $heading, 'split' !== $layout, $intro );
+		$open   = '<section class="rayec-section rayec-rsvp" id="rayec-register-' . $id . '" aria-labelledby="rayec-register-title-' . $id . '" data-wp-interactive="rayec" data-wp-router-region="rayec-book-' . $id . '" ' . wp_interactivity_data_wp_context( array( 'busy' => false ) ) . ' data-wp-on--submit="actions.book">';
+		$open  .= '<div class="rayec-book rayec-book--' . $layout . ( $intro ? ' has-intro' : '' ) . '">';
+		$dates  = self::accepting( $event ) ? self::upcoming_dates( $event, 12, true ) : array();
+		$ticket = 'ticket' === $layout;
+		$head   = $ticket
+			// The stub carries the event; the form side says what to do.
+			? self::head( $event, $dates, $times, __( 'Register', 'rayetun-events-calendar' ), true, false, $intro ? 'h3' : 'h2' )
+			: self::head( $event, $dates, $times, $heading, 'split' !== $layout, $intro );
 		$close = '</div></section>';
 
 		$message = '';
@@ -2701,7 +2714,8 @@ class Registrations {
 			$message = __( 'One of the dates is full, so the course cannot be booked.', 'rayetun-events-calendar' );
 		}
 		if ( '' !== $message ) {
-			return $open . $head . $status . '<p class="rayec-book__closed">' . esc_html( $message ) . '</p>' . $lookup . $close;
+			$main = $head . $status . '<p class="rayec-book__closed">' . esc_html( $message ) . '</p>' . $lookup;
+			return $open . ( $ticket ? self::ticket( $event, $dates, $times, $intro, $main ) : $main ) . $close;
 		}
 
 		$errors = self::errors_for( $event );
@@ -2715,6 +2729,9 @@ class Registrations {
 			$form = '<details class="rayec-book__open"' . ( $errors ? ' open' : '' ) . '><summary class="' . esc_attr( self::button_class( 'rayec-book__toggle' ) ) . '">' . esc_html( self::go_label( $dates, $event ) ) . '</summary>' . $form . '</details>';
 		}
 
+		if ( $ticket ) {
+			return $open . self::ticket( $event, $dates, $times, $intro, $head . $status . $form . $lookup ) . $close;
+		}
 		if ( 'split' === $layout ) {
 			return $open . '<div class="rayec-book__split"><div class="rayec-book__aside">' . $head . self::summary( $event, $dates, $times ) . '</div><div class="rayec-book__main">' . $status . $form . $lookup . '</div></div>' . $close;
 		}
@@ -2730,9 +2747,10 @@ class Registrations {
 	 * @param string                                                 $heading Heading, when not "Register".
 	 * @param bool                                                   $line    Whether to add the line.
 	 * @param bool                                                   $intro   Lead with the event's image, title, date and place.
+	 * @param string                                                 $level   Heading level of the form side: h2, or h3 under a ticket stub that has the heading.
 	 * @return string
 	 */
-	private static function head( array $event, array $dates, ?array $times, string $heading, bool $line, bool $intro = false ): string {
+	private static function head( array $event, array $dates, ?array $times, string $heading, bool $line, bool $intro = false, string $level = 'h2' ): string {
 		$id   = (int) $event['id'];
 		$html = '';
 		if ( $intro && ! empty( $event['image']['url'] ) ) {
@@ -2757,7 +2775,12 @@ class Registrations {
 				$html .= '<p class="rayec-book__meta">' . esc_html( implode( ' · ', $meta ) ) . '</p>';
 			}
 		} else {
-			$html .= '<h2 class="rayec-book__title" id="rayec-register-title-' . $id . '">' . esc_html( '' !== $heading ? $heading : __( 'Register', 'rayetun-events-calendar' ) ) . '</h2>';
+			$words = esc_html( '' !== $heading ? $heading : __( 'Register', 'rayetun-events-calendar' ) );
+			// Below a ticket stub that names the event, the stub's title is
+			// the heading, and this one sits under it without the ID.
+			$html .= 'h3' === $level
+				? '<h3 class="rayec-book__title">' . $words . '</h3>'
+				: '<h2 class="rayec-book__title" id="rayec-register-title-' . $id . '">' . $words . '</h2>';
 		}
 		if ( ! $line || ! $dates ) {
 			return $html . '</div>';
@@ -2804,6 +2827,115 @@ class Registrations {
 		}
 		if ( $parts ) {
 			$html .= '<p class="rayec-book__status">' . esc_html( implode( ' · ', $parts ) ) . '</p>';
+		}
+		return $html . '</div>';
+	}
+
+	/**
+	 * The template class for a panel that holds only a message or someone's
+	 * booking: the ticket has no stub there, so it is framed as a card.
+	 *
+	 * @param string $layout Template.
+	 * @return string
+	 */
+	private static function frame( string $layout ): string {
+		return 'ticket' === $layout ? 'card' : $layout;
+	}
+
+	/**
+	 * The ticket template: the event on a stub, a tear line, and the form.
+	 *
+	 * The notches in the tear line are cut out of both halves (a CSS mask),
+	 * so they show whatever is behind the ticket, on any theme. Its colours
+	 * come from Settings, a block's own choice, or the accent.
+	 *
+	 * @param array<string, mixed>                                   $event Event.
+	 * @param array<int, array<string, mixed>>                       $dates Dates that can be chosen.
+	 * @param array{0: DateTimeImmutable, 1: DateTimeImmutable}|null $times The date being shown.
+	 * @param bool                                                   $intro Away from the event page: the stub's title is the heading and links to it.
+	 * @param string                                                 $main  The form side, as HTML.
+	 * @return string
+	 */
+	private static function ticket( array $event, array $dates, ?array $times, bool $intro, string $main ): string {
+		return '<div class="rayec-ticket">' . self::ticket_stub( $event, $dates, $times, $intro ) . '<div class="rayec-ticket__main">' . $main . '</div></div>';
+	}
+
+	/**
+	 * The ticket's stub: who runs it, the event, a large day of the month,
+	 * the month, weekday and time, and where. When another date is chosen
+	 * in the form, the script changes the date from the option's own words.
+	 *
+	 * @param array<string, mixed>                                   $event Event.
+	 * @param array<int, array<string, mixed>>                       $dates Dates that can be chosen.
+	 * @param array{0: DateTimeImmutable, 1: DateTimeImmutable}|null $times The date being shown.
+	 * @param bool                                                   $intro Whether the title is the heading.
+	 * @return string
+	 */
+	private static function ticket_stub( array $event, array $dates, ?array $times, bool $intro ): string {
+		$id   = (int) $event['id'];
+		$html = '<div class="rayec-ticket__stub">';
+
+		$by = ! empty( $event['organizer']['name'] ) ? (string) $event['organizer']['name'] : (string) get_bloginfo( 'name' );
+		if ( '' !== $by ) {
+			$html .= '<p class="rayec-ticket__by">' . esc_html( $by ) . '</p>';
+		}
+		$html .= $intro
+			? '<h2 class="rayec-ticket__title" id="rayec-register-title-' . $id . '"><a href="' . esc_url( (string) get_permalink( $id ) ) . '">' . esc_html( $event['title'] ) . '</a></h2>'
+			: '<p class="rayec-ticket__title">' . esc_html( $event['title'] ) . '</p>';
+
+		// The date the form is open on, so the stub and the form agree.
+		$date = null;
+		if ( $dates ) {
+			$start = self::chosen_start( $event, $dates, $times );
+			$date  = $dates[0];
+			foreach ( $dates as $candidate ) {
+				if ( $candidate['start'] === $start ) {
+					$date = $candidate;
+					break;
+				}
+			}
+		} elseif ( $times ) {
+			// Nothing to book, but the date being shown still names the event.
+			$stamp = $times[0]->getTimestamp();
+			$zone  = $times[0]->getTimezone();
+			$parts = Occurrences::split_range( $times[0], $times[1], (bool) $event['all_day'] );
+			$date  = array(
+				'day'     => wp_date( 'j', $stamp, $zone ),
+				'month'   => wp_date( 'F Y', $stamp, $zone ),
+				'weekday' => wp_date( 'l', $stamp, $zone ),
+				'time'    => $parts['time'],
+				'left'    => null,
+			);
+		}
+
+		if ( $date ) {
+			$html .= '<p class="rayec-ticket__when"><span class="rayec-sr">' . esc_html__( 'When:', 'rayetun-events-calendar' ) . ' </span>';
+			$html .= '<span class="rayec-ticket__day" data-rayec-pick="day">' . esc_html( (string) $date['day'] ) . '</span> ';
+			$html .= '<span class="rayec-ticket__month" data-rayec-pick="month">' . esc_html( (string) $date['month'] ) . '</span> ';
+			$html .= '<span class="rayec-ticket__weekday" data-rayec-pick="weekday">' . esc_html( (string) $date['weekday'] ) . '</span> ';
+			$html .= '<span class="rayec-ticket__time" data-rayec-pick="time">' . esc_html( (string) $date['time'] ) . '</span></p>';
+			if ( $event['rrule'] && '' !== (string) $event['rrule_text'] ) {
+				$html .= '<p class="rayec-ticket__repeat">' . esc_html( (string) $event['rrule_text'] ) . '</p>';
+			}
+		}
+
+		$facts = '';
+		$where = self::where_row( $event );
+		if ( $where ) {
+			$facts .= '<p class="rayec-ticket__fact"><span class="rayec-sr">' . esc_html( $where['label'] ) . ': </span>' . esc_html( $where['main'] );
+			$facts .= '' !== (string) ( $where['sub'] ?? '' ) ? '<span class="rayec-ticket__sub">' . esc_html( (string) $where['sub'] ) . '</span>' : '';
+			$facts .= '</p>';
+		}
+		$capacity = (int) $event['rsvp']['capacity'];
+		if ( $date && $capacity && null !== $date['left'] ) {
+			$places = self::places_text( (int) $date['left'], $capacity );
+			$facts .= '<p class="rayec-ticket__fact"><span class="rayec-sr">' . esc_html__( 'Places:', 'rayetun-events-calendar' ) . ' </span><span data-rayec-pick="places">' . esc_html( $places['text'] ) . '</span>' . self::meter( $places['fill'] ) . '</p>';
+		}
+		if ( '' !== (string) $event['cost'] ) {
+			$facts .= '<p class="rayec-ticket__fact"><span class="rayec-sr">' . esc_html__( 'Price:', 'rayetun-events-calendar' ) . ' </span>' . esc_html( (string) $event['cost'] ) . '</p>';
+		}
+		if ( '' !== $facts ) {
+			$html .= '<div class="rayec-ticket__facts">' . $facts . '</div>';
 		}
 		return $html . '</div>';
 	}
@@ -2944,7 +3076,7 @@ class Registrations {
 			foreach ( $dates as $date ) {
 				$full   = null !== $date['left'] && $date['left'] < 1;
 				$suffix = '';
-				$data   = ' data-date="' . esc_attr( $date['date'] ) . '" data-time="' . esc_attr( $date['time'] ) . '"';
+				$data   = ' data-date="' . esc_attr( $date['date'] ) . '" data-time="' . esc_attr( $date['time'] ) . '" data-day="' . esc_attr( $date['day'] ) . '" data-month="' . esc_attr( $date['month'] ) . '" data-weekday="' . esc_attr( $date['weekday'] ) . '"';
 				if ( $full && $queue ) {
 					$suffix = ' (' . __( 'full, join the waiting list', 'rayetun-events-calendar' ) . ')';
 				} elseif ( $full ) {
@@ -3063,8 +3195,12 @@ class Registrations {
 		$left  = Courses::left( $dates );
 		$count = count( $dates );
 		/* translators: %d: number of dates. */
-		$label  = sprintf( _n( 'Every date (%d date)', 'Every date (%d dates)', $count, 'rayetun-events-calendar' ), $count );
-		$data   = ' data-date="' . esc_attr( $label ) . '" data-time="' . esc_attr( $dates ? (string) $dates[0]['time'] : '' ) . '"';
+		$label = sprintf( _n( 'Every date (%d date)', 'Every date (%d dates)', $count, 'rayetun-events-calendar' ), $count );
+		$data  = ' data-date="' . esc_attr( $label ) . '" data-time="' . esc_attr( $dates ? (string) $dates[0]['time'] : '' ) . '"';
+		if ( $dates ) {
+			// The ticket stub shows the first date of the course.
+			$data .= ' data-day="' . esc_attr( (string) $dates[0]['day'] ) . '" data-month="' . esc_attr( (string) $dates[0]['month'] ) . '" data-weekday="' . esc_attr( (string) $dates[0]['weekday'] ) . '"';
+		}
 		$full   = null !== $left && $left < 1;
 		$suffix = '';
 		if ( $full ) {
