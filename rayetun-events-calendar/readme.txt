@@ -1,7 +1,7 @@
 === RayEtun Accessible Events Calendar – Recurring Events, RSVP & Booking ===
 Contributors:      rayetun
 Donate link:       https://wise.com/pay/me/mdrayhanu2
-Tags:              events, event calendar, event registration, recurring events, ical
+Tags:              event calendar, event registration, recurring events, rsvp, class booking
 Requires at least: 6.9
 Tested up to:      7.2
 Requires PHP:      8.1
